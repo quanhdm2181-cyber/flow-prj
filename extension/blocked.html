@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paused for focus · Flow Tab</title>
+  <link rel="icon" href="icons/icon32.png">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/blocked.css">
+</head>
+<body>
+  <main class="pause card" id="pause" aria-labelledby="pauseTitle" hidden>
+    <div class="pause__art" aria-hidden="true">
+      <svg class="pause__drop" id="drop" viewBox="0 0 120 140" focusable="false">
+        <path d="M60 8C46 30 22 52 22 82a38 38 0 0 0 76 0C98 52 74 30 60 8Z" fill="#6FB7F0"/>
+        <path d="M60 8C74 30 98 52 98 82a38 38 0 0 1-38 38Z" fill="#4C9BE0"/>
+        <ellipse cx="44" cy="80" rx="7" ry="12" fill="#fff" opacity=".7"/>
+        <circle cx="50" cy="90" r="3.4" fill="#1F3B57"/><circle cx="72" cy="90" r="3.4" fill="#1F3B57"/>
+        <path d="M54 102c4 3 10 3 14 0" stroke="#1F3B57" stroke-width="3" fill="none" stroke-linecap="round"/>
+      </svg>
+      <div class="steam" id="steam"><i></i><i></i><i></i></div>
+    </div>
+    <p class="eyebrow">Focus session in progress</p>
+    <h1 class="pause__title display" id="pauseTitle">Your garden is waiting.</h1>
+    <p class="pause__text"><strong id="site">this site</strong> is on your distraction list. <span id="left"></span></p>
+    <div class="pause__actions">
+      <button class="btn btn--primary btn--xl" id="back" type="button">Back to focus</button>
+      <button class="btn btn--ghost" id="continue" type="button">Continue anyway</button>
+    </div>
+    <p class="pause__note" id="note">This is a gentle pause, not a wall. Continuing counts as a distraction and evaporates 1 drop from this session’s reward. The site stays open for the rest of this session.</p>
+    <p class="sr-only" role="status" id="status"></p>
+  </main>
+  <script type="module" src="js/blocked.js"></script>
+</body>
+</html>

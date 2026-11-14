@@ -1,0 +1,15 @@
+# Sample HTTP security headers for deploying Flow Tab (web) on a static host.
+# REQUIRED when deploying: frame-ancestors / X-Frame-Options (anti-clickjacking) and HSTS only work as
+# real HTTP headers, never from the <meta> tag in index.html. HSTS only takes effect over HTTPS.
+# Format: Netlify / Cloudflare Pages "_headers". On another host (nginx, Apache, S3+CloudFront, Vercel),
+# set the same headers in that host's config, and do not upload this file, README.md or screenshots/.
+# HSTS: add "; includeSubDomains" only if every subdomain of your domain is HTTPS-only.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), browsing-topics=()

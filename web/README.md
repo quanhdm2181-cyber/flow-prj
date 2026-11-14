@@ -1,0 +1,167 @@
+# Flow Tab (bản website tĩnh) 🌱
+
+**Flow Tab web** là phiên bản website tĩnh của extension demo Flow Tab, dựa trên app focus **Flow** của Minh Quân. Mở thẳng trong trình duyệt là dùng được, không cần cài extension.
+
+Ý tưởng chính: khu vườn sống. Mỗi phiên focus hoàn thành cho bạn **raindrops** (giọt mưa, đúng tên gọi trong case study). Gom đủ raindrops thì cây đang lớn nở hoa và được trồng vào vườn.
+
+> Đây là bản demo chạy local: chỉ có HTML, CSS và JavaScript tĩnh, không có backend, không gửi dữ liệu đi đâu. Bản này **chưa được deploy** lên đâu cả.
+
+## Cách mở
+
+**Cách 1: bấm đúp vào file.** Bấm đúp `index.html`, hoặc kéo file vào cửa sổ trình duyệt. Địa chỉ sẽ có dạng `file:///…/flow-tab-web/index.html`. Mọi tính năng đều chạy, vì code là script thường (không dùng ES module) và không tải JSON bằng `fetch()`.
+
+**Cách 2: chạy server local (khuyên dùng nếu bạn muốn dữ liệu được tách riêng, xem mục Quyền riêng tư).** Mở terminal trong thư mục `flow-tab-web/` rồi chạy:
+
+```bash
+python3 -m http.server 8000
+# hoặc: npx serve .
+```
+
+Sau đó mở `http://localhost:8000/`.
+
+Hai cách mở lưu dữ liệu **riêng** với nhau, vì `file://` và `http://localhost:8000` là hai origin khác nhau.
+
+Đã thử trên Chromium (bản Playwright). Các trình duyệt có hỗ trợ `<dialog>` đều dùng được: Chrome/Edge 37+, Firefox 98+, Safari 15.4+.
+
+## Tính năng
+
+- **Khu vườn (My Garden).**
+  - Một đảo vườn lơ lửng. Cây đang lớn đi qua 4 giai đoạn Seed → Sprout → Sapling → Young tree, kèm thanh tiến độ raindrops.
+  - Cây lần lượt cần 10, 15, 20, 25, rồi 30 raindrops. Có 6 loài cây, vẽ tay bằng SVG.
+- **Phiên focus 10 / 20 / 30 / 60 phút**, thưởng lần lượt **2 / 4 / 6 / 12 raindrops** (cứ 5 phút được 1 raindrop). Nút bắt đầu ghi rõ thời lượng, ví dụ "Start 60-min focus".
+- **Nhớ thời lượng đã chọn.** Lựa chọn được lưu ngay khi bấm, mở lại trang vẫn giữ nguyên, và các tab khác tự cập nhật theo.
+- **Hẹn giờ không mất khi reload hay đóng tab.**
+  - Phiên lưu lại thời điểm bắt đầu và kết thúc.
+  - Reload giữa chừng thì đồng hồ chạy tiếp đúng giờ.
+  - Đóng trang rồi quay lại sau giờ kết thúc thì phiên được tính **hoàn thành**, và hộp thoại thưởng hiện ngay.
+  - Nếu đồng hồ máy bị lùi, phiên được coi như vừa bắt đầu. Giao diện không bao giờ hiện số phút âm.
+- **Màn tạm dừng mô phỏng "Your garden is waiting".** Trong lúc focus, bấm **"Simulate a distraction"** để xem màn hình sẽ hiện ra thay cho một trang gây xao nhãng (lấy từ danh sách trang trong Settings).
+  - **Back to focus:** không bị trừ gì.
+  - **Continue anyway (vòng 2):** mở **chỉ đúng trang đó trong 5 phút** (mô phỏng bằng một khung "trang giả", không tải gì cả), có đồng hồ đếm ngược. Hết 5 phút thì trang bị tạm dừng lại: nếu bạn đang ở "trang" đó, màn "Your garden is waiting." hiện lại kèm dòng "Your 5 minutes on X are up."; nếu không thì có một thông báo nhỏ.
+    - Mỗi lần bấm trừ **cố định 1 raindrop**, không tăng dần. Phiên hoàn thành vẫn nhận **ít nhất 1 raindrop**.
+    - Trang đang mở thì bấm lại không bị trừ thêm. Các trang đang mở hiện trong danh sách dưới đồng hồ, kèm thời gian còn lại và nút **Visit**.
+    - Cửa sổ 5 phút không kéo dài quá giờ kết thúc của phiên.
+    - Cửa sổ 5 phút chạy theo giờ thật, kể cả khi phiên đang Pause.
+- **Pause 5 min (vòng 2).** Nút dưới đồng hồ khi đang focus.
+  - **Mỗi phiên được pause 1 lần**, tối đa 5 phút (demo mode: 5 giây). Hết 5 phút thì phiên **tự chạy tiếp**. Bấm **Resume now** để chạy tiếp sớm; phần pause chưa dùng được trả lại.
+  - **Thời gian pause không tính**: đồng hồ đứng yên, giờ kết thúc lùi lại đúng bằng thời gian đã pause, và luật 2/3 chỉ tính trên thời gian focus thật.
+  - Trong lúc pause, **các trang trong danh sách vẫn bị tạm dừng** (pause không phải là "giờ ra chơi" miễn phí). Continue anyway vẫn dùng được và vẫn trừ 1.
+  - Đang pause mà bấm "Quit now" thì phiên được tính theo thời gian focus trước lúc pause.
+  - Reload trong lúc pause: vẫn đang pause, đồng hồ giữ nguyên. Đóng trang rồi quay lại sau giờ kết thúc mới (đã cộng 5 phút pause): phiên được tính hoàn thành, giống mọi phiên khác.
+  - Sau khi dùng, nút đổi thành "Pause used". Lịch sử ghi thêm "· 1 pause". Nút này vẫn nhận focus bàn phím (`aria-disabled`), nên sau khi Resume, focus không bị rơi về đầu trang.
+  - **Đồng hồ máy bị lùi** (vá sau QC vòng 2):
+    - Nếu đồng hồ lùi về trước lúc bấm Pause, app không biết pause thật sự kéo dài bao lâu. Vì vậy pause bị huỷ và **trả lại lượt**: phiên giống hệt như chưa từng pause, giờ kết thúc không cộng 5 phút, và bạn có thể pause lại. Có thông báo "Your device clock moved back…".
+    - Nếu đồng hồ đang lùi về trước lúc bắt đầu phiên, nút Pause từ chối (timer vốn đã đứng ở mốc bắt đầu) và không mất lượt.
+    - Chip "Paused" không bao giờ hiện quá 05:00.
+- **Luật 2/3.** Đây là đề xuất riêng của bản demo cho câu hỏi "thế nào là chưa hoàn thành":
+
+  | Trạng thái | Khi nào | Kết quả |
+  |---|---|---|
+  | **Completed** | Hết giờ | Nhận đủ thưởng, trừ 1 raindrop cho mỗi lần Continue anyway (luôn còn ít nhất 1). Cây héo hồi lại. |
+  | **Partial** | Dừng sớm sau khi đã focus được 2/3 thời gian (không tính lúc pause) | Nhận một nửa thưởng, trừ 1 raindrop cho mỗi lần Continue anyway, nên **có thể còn 0**. Cây không héo. Không tính vào streak. |
+  | **Not completed** | Dừng trước 2/3 | Không nhận raindrop nào từ phiên này. Cây đang lớn héo thêm một mức (tối đa 3). |
+
+  Raindrops đã có và cây đã trồng **không bao giờ bị lấy lại**. Hộp "Wanna quit?" tự cập nhật nội dung từng giây, nên luôn khớp với kết quả nếu bấm "Quit now" ngay lúc đó.
+- **Mở khoá cây:** cây lớn dần qua từng giai đoạn, nở hoa kèm pháo giấy, rồi được trồng vào vườn.
+- **My Journey:** streak hiện tại và streak dài nhất, tổng thời gian focus, số phiên hoàn thành, biểu đồ 7 ngày và lịch sử phiên. Có nút chuyển **Real · Demo** (thêm **Sample** khi đang mở vườn mẫu).
+- **Demo mode (1 phút = 1 giây)**, dùng để quay video hoặc thử nhanh cả vòng lặp.
+  - Header hiện chip **DEMO** cạnh logo. Các tab không bị xê dịch khi bật hoặc tắt.
+  - Pill streak đổi thành "demo streak". Streak thật được giữ riêng.
+- **Vườn mẫu (Sample garden), tách khỏi dữ liệu thật.**
+  - Vào Settings → **Open sample garden**. App hỏi xác nhận trước, rồi mở một vườn riêng gồm 4 cây, 26 raindrops và 15 phiên mẫu.
+  - Vườn mẫu nằm ở **key riêng** `flowtab-web-sample`. **Vườn, raindrops và lịch sử thật không bị đụng tới.**
+  - Phiên mẫu được đánh dấu `sample`, không bao giờ tính vào chế độ Real của My Journey hay vào streak thật.
+  - Khi đang mở vườn mẫu, mọi màn đều có banner tím. Bấm **Exit sample garden** (trên banner hoặc trong Settings) thì chỉ vườn mẫu bị xoá, vườn thật quay lại y như cũ.
+- **Accessibility:**
+  - Có skip link, `:focus-visible` rõ ràng, độ tương phản AA.
+  - Mọi nút và control đều có vùng bấm ≥ 44px. Cây trong vườn không còn là nút bấm chồng lên nhau mà là danh sách có tên, screen reader đọc được.
+  - Timer dùng `role="timer"`. Mốc 2/3 được thông báo qua `role="status"`.
+  - Hộp thoại dùng `<dialog>` gốc. Tôn trọng `prefers-reduced-motion`.
+- **Font tự đóng gói** (giấy phép OFL, xem `fonts/OFL.txt`): Darumadrop One cho tiêu đề, Fredoka cho số, Poppins cho nội dung.
+
+## Dữ liệu, quyền riêng tư và bảo mật
+
+- **Chỉ là file tĩnh.** Không có backend, tài khoản, analytics hay tracking, và không có cookie.
+- **Không có request mạng nào ra ngoài.** Font, ảnh và SVG đều nằm sẵn trong thư mục, không dùng CDN. QA đã ghi lại mọi request: mở bằng `file://` thì tất cả đều là `file:`, mở qua http thì tất cả đều cùng origin.
+- **Không xin quyền trình duyệt nào.** Không dùng Notification, vị trí, camera hay clipboard, và không đọc lịch sử duyệt web.
+- **Lưu bằng `localStorage`**, chỉ trong trình duyệt này, với tối đa 2 key:
+  - `flowtab-web`: vườn thật và cài đặt.
+  - `flowtab-web-sample`: chỉ có khi đang mở vườn mẫu.
+
+  App không dùng `sessionStorage`, IndexedDB hay cookie.
+- **Xoá dữ liệu:**
+  - **Settings → Your data → Delete all data**, rồi xác nhận "Delete everything". Cả hai key đều bị xoá và `localStorage` trở về rỗng.
+  - Chỉ muốn bỏ vườn mẫu thì dùng **Exit sample garden**.
+  - Cũng có thể xoá dữ liệu trang trong cài đặt của trình duyệt.
+- **Dữ liệu hỏng hoặc bị sửa tay.** Mọi field đều được kiểm tra lại:
+  - mốc thời gian phải là ngày hợp lệ;
+  - thời lượng phải là 10/20/30/60, tốc độ là 1 hoặc 60;
+  - loài cây phải hợp lệ;
+  - danh sách trang được chuẩn hoá.
+
+  JSON hỏng thì app bắt đầu lại và hiện thông báo. Nếu vẫn có lỗi lúc vẽ giao diện, app hiện thông báo "dữ liệu hỏng" thay vì để trang dở dang.
+- **Khi không dùng được storage** (cửa sổ ẩn danh chặn storage, cài đặt quyền riêng tư nghiêm ngặt, hoặc hết dung lượng): app chạy trong bộ nhớ và hiện thông báo vàng "Not saving…". Dữ liệu sẽ mất khi đóng hoặc reload trang.
+- **Mở bằng `file://` thì không tách riêng được.** Trên Chrome, mọi file HTML mở bằng `file://` dùng chung một vùng `localStorage`, nên một file HTML khác mà bạn tải về rồi mở cũng có thể đọc, sửa hoặc xoá dữ liệu Flow Tab (danh sách trang và giờ focus). Dữ liệu này không nhạy cảm, nhưng nếu muốn tách biệt, hãy mở qua `http://localhost` (cách 2) thay vì bấm đúp file.
+- **CSP chặt** qua thẻ `<meta http-equiv="Content-Security-Policy">` trong `index.html`:
+  ```
+  default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self';
+  connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'
+  ```
+  - Trang không có script, style hay event handler inline. Style động được gán qua CSSOM (`element.style`), cách này được CSP cho phép.
+  - Trang có `<meta name="referrer" content="no-referrer">`.
+  - Nếu bị nhúng vào iframe, app tự ẩn toàn bộ nút và chỉ hiện thông báo. Đây là lớp phòng hờ thêm.
+
+## Khi deploy (chưa làm): bắt buộc gửi HTTP header
+
+- **`_headers` là bắt buộc, không phải tuỳ chọn.** `frame-ancestors` (chống nhúng iframe, tức clickjacking) và HSTS **chỉ có tác dụng khi gửi bằng HTTP header thật**. Trình duyệt bỏ qua `frame-ancestors` nếu nó nằm trong thẻ `<meta>`, còn HSTS phải là header gửi qua HTTPS.
+- **File mẫu `_headers`** (định dạng Netlify / Cloudflare Pages) có sẵn các header sau:
+  - CSP kèm `frame-ancestors 'none'`;
+  - `Strict-Transport-Security`, mặc định không có `includeSubDomains`. Chỉ thêm khi mọi subdomain đều chạy HTTPS;
+  - `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`;
+  - `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy: same-origin`, `Permissions-Policy`.
+- **Với host khác** (nginx, Apache, Vercel…), hãy đặt các header tương tự trong cấu hình của host đó.
+- **Chỉ upload:** `index.html`, `css/`, `js/`, `fonts/`, `icons/`.
+- **Đừng upload** `README.md`, `_headers` (trừ khi host đọc được file này) và `screenshots/`, vì trên host thường chúng sẽ bị public như file bình thường.
+
+## Khác với bản extension
+
+| | Extension | Website (bản này) |
+|---|---|---|
+| Mở như thế nào | Thay trang New Tab của Chrome | Mở `index.html` hoặc truy cập qua server |
+| Chặn trang | Thật: chuyển hướng bằng declarativeNetRequest, xin quyền riêng cho từng trang | **Mô phỏng** bằng nút "Simulate a distraction". Không chặn và không đọc trang nào |
+| Quyền | storage, alarms, declarativeNetRequest, notifications, optional host permissions | Không có |
+| Hẹn giờ | `chrome.alarms` chạy nền | Dựa vào thời điểm đã lưu. Phiên được chốt khi trang đang mở hoặc khi bạn mở lại trang |
+| Thông báo khi xong | Có | Không có (để khỏi xin quyền). Kết quả hiện khi bạn quay lại trang |
+| Lưu trữ | `chrome.storage.local` | `localStorage`, có chế độ chạy trong bộ nhớ khi không dùng được storage |
+| Dữ liệu mẫu | Ghi đè dữ liệu hiện tại | Vườn mẫu riêng, phải xác nhận trước, không đụng dữ liệu thật |
+| Xoá dữ liệu | "Reset all data", giữ lại danh sách trang và cài đặt | "Delete all data", xoá **hết** kể cả cài đặt |
+| Tên đơn vị thưởng | drops | **raindrops**, theo case study |
+| Phụ thuộc | — | **Không phụ thuộc extension**. Website chạy hoàn toàn độc lập |
+
+## Cấu trúc thư mục
+
+```
+index.html         Trang duy nhất (có CSP và referrer trong meta)
+css/base.css       Token màu, font, nút, switch, badge
+css/app.css        Vườn, focus, journey, settings, dialog, màn tạm dừng
+js/shared.js       Hằng số, hàm thuần, chuẩn hoá và kiểm tra dữ liệu
+js/trees.js        Cây và đảo vẽ bằng SVG
+js/engine.js       Lưu trữ (key thật, key vườn mẫu, dự phòng trong bộ nhớ) và vòng đời phiên
+js/app.js          Giao diện
+fonts/             Font WOFF2 và OFL.txt
+icons/icon32.png   Favicon
+_headers           Mẫu HTTP header bảo mật khi deploy
+CHANGELOG-VONG-2.md  Thay đổi vòng 2 (Continue 5 phút, Pause 5 min)
+screenshots/       Ảnh chụp ở 1440 và 390px (không có trong zip)
+```
+
+## Giới hạn
+
+- **Không chặn trang thật.** Một website không thể và không nên chặn trang khác, nên màn tạm dừng và "trang mở 5 phút" của Continue anyway chỉ là mô phỏng (không tải trang nào).
+- **Đóng tab suốt phiên vẫn được tính Completed**, miễn là bạn quay lại sau giờ kết thúc. Lý do là web không chạy nền được, và cách này giống quyết định đã chốt cho extension ("đóng trình duyệt sau giờ kết thúc vẫn tính hoàn thành"). Nếu muốn đổi thì cần chủ sản phẩm quyết định.
+- **Không có thông báo hay âm thanh khi hết giờ.** Kết quả chỉ hiện khi trang đang mở hoặc khi bạn mở lại trang.
+- **Hẹn giờ dựa vào đồng hồ hệ thống.** Đổi giờ máy có thể làm sai thời gian của phiên, dù app không còn hiện số âm. Lùi giờ chỉ làm phiên dài thêm, và pause bị lùi giờ thì được trả lại lượt, nên không ai được lợi từ việc đổi giờ.
+- **Mỗi origin có dữ liệu riêng**, và xoá dữ liệu trình duyệt thì mất vườn. Không có backup hay đồng bộ giữa các máy.
+- **Danh sách public suffix rút gọn**, ví dụ chặn `co.uk` và `com.vn` nhưng không có đủ toàn bộ PSL. Tên miền quốc tế hiển thị dạng punycode.
+- **Chưa dùng Trusted Types.** Mọi `innerHTML` đều đã được escape, và CSP vẫn chặn mọi script inline.
+- **Khác case study và chưa làm:** minh hoạ 3D, Town Market (mua hạt giống bằng raindrops), Tag, Music, Challenge, Onboarding, chọn giờ tự do. Giao diện vẫn bằng tiếng Anh.

@@ -1,0 +1,20 @@
+body { display: grid; place-items: center; padding: 24px; background: radial-gradient(120% 90% at 50% 0%, #FBFDF2, var(--bg) 60%, #EAF1CC); }
+.pause { max-width: 520px; width: 100%; text-align: center; padding: 40px 36px 32px; }
+.pause[hidden] { display: none; }
+.pause__art { position: relative; width: 120px; height: 140px; margin: -96px auto 10px; }
+.pause__drop { width: 120px; height: 140px; animation: hover 3s ease-in-out infinite; }
+@keyframes hover { 50% { transform: translateY(-6px); } }
+.pause__title { font-size: 38px; margin: 6px 0 10px; line-height: 1.15; }
+.pause__text { color: var(--muted); font-size: 16px; }
+.pause__text strong { color: var(--ink); }
+.pause__actions { display: grid; gap: 12px; margin-top: 26px; }
+.pause__note { margin-top: 18px; font-size: 13px; color: var(--muted); }
+.steam { position: absolute; left: 50%; top: 10px; width: 60px; height: 40px; transform: translateX(-50%); pointer-events: none; }
+.steam i { position: absolute; bottom: 0; width: 10px; height: 10px; border-radius: 50%; background: #BFE0F8; opacity: 0; }
+.steam i:nth-child(1) { left: 10px; } .steam i:nth-child(2) { left: 25px; } .steam i:nth-child(3) { left: 40px; }
+.is-evaporating .pause__drop { animation: evaporate .9s ease-in forwards; }
+.is-evaporating .steam i { animation: rise 1s ease-out forwards; }
+.is-evaporating .steam i:nth-child(2) { animation-delay: .12s; } .is-evaporating .steam i:nth-child(3) { animation-delay: .24s; }
+@keyframes evaporate { to { transform: translateY(-30px) scale(.4); opacity: 0; } }
+@keyframes rise { 0% { opacity: .9; transform: translateY(0) scale(.6); } 100% { opacity: 0; transform: translateY(-60px) scale(1.6); } }
+@media (prefers-reduced-motion: reduce) { .pause__drop { animation: none; } .is-evaporating .pause__drop { opacity: .3; } }

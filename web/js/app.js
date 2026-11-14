@@ -1,0 +1,914 @@
+// Flow Tab (web): UI. Classic deferred script (works from file:// and http). No network, no inline code.
+(function () {
+  'use strict';
+  var FT = window.FT;
+  var E = FT.engine;
+
+  // FTW-006 (backup layer): refuse to run inside a frame. The real protection is the
+  // frame-ancestors / X-Frame-Options headers in _headers, which must be sent when deployed.
+  var framed;
+  try { framed = window.top !== window.self; } catch (e) { framed = true; }
+  if (framed) {
+    document.documentElement.classList.add('is-framed');
+    var msg = document.getElementById('framedNotice');
+    if (msg) msg.hidden = false;
+    // Remove every interactive part so there is nothing to click-jack.
+    Array.prototype.forEach.call(document.querySelectorAll('#main, .topbar, dialog, .skip-link'), function (el) { el.remove(); });
+    return;
+  }
+  var DROP_ICON = FT.DROP_ICON;
+
+  var $ = function (sel) { return document.querySelector(sel); };
+  var $$ = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  var state = FT.defaultState();
+  var shownDrops = null;
+  var lastPlantedSeen = null; // in memory only; set on first render so old trees don't replay their animation
+  var renderedGardenKey = '';
+  var closingFromSync = false;
+  var journeyMode = null; // 'real' | 'demo' (null = follow demo mode)
+  var simIndex = 0;
+  var pauseSite = '';
+  var siteOpen = ''; // the simulated site currently shown (after "Continue anyway")
+  var seenWindows = {}; // "domain@until" -> true for 5-minute windows this page has seen open
+
+  // CSP blocks inline style attributes, so dynamic styles go through the CSSOM (data-css -> el.style).
+  function applyCss(root) {
+    root.querySelectorAll('[data-css]').forEach(function (el) {
+      el.style.cssText = el.getAttribute('data-css');
+      el.removeAttribute('data-css');
+    });
+  }
+  function setHTML(el, html) { el.innerHTML = html; applyCss(el); }
+
+  // ---------- state plumbing ----------
+  function run(fn) {
+    try {
+      apply(fn());
+      return true;
+    } catch (err) {
+      toast(err && err.message === E.BUSY ? err.message : (err && err.message) || 'Something went wrong. Please try again.');
+      return false;
+    }
+  }
+
+  var renderFailed = false;
+  function apply(next) {
+    var sampleMode = !!(next && next.sampleMode);
+    state = FT.normalizeState(next);
+    state.sampleMode = sampleMode;
+    var dlg = $('#resultDialog');
+    if (dlg.open && (!state.lastEvent || state.lastEvent.seen)) {
+      closingFromSync = true; // another tab already acknowledged it
+      dlg.close();
+    }
+    if ($('#pauseDialog').open && !state.session) closePause();
+    if ($('#siteDialog').open && !state.session) closeSite();
+    render();
+  }
+
+  // Another tab changed our data: stay in sync (the timer, the chosen duration, demo mode...).
+  window.addEventListener('storage', function (e) {
+    if (e.key === null || E.KEYS.indexOf(e.key) >= 0) apply(E.reconcile());
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) apply(E.reconcile());
+  });
+
+  // ---------- helpers ----------
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var plural = function (n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); };
+  var timeFmt = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
+  var dateFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  var shortDate = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  var weekdayFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
+  function dayLabel(ts) {
+    var k = FT.dayKey(ts);
+    if (k === FT.dayKey(Date.now())) return 'Today';
+    if (k === FT.dayKey(Date.now() - 86400000)) return 'Yesterday';
+    return dateFmt.format(ts);
+  }
+  function fmtMinutes(min) {
+    var m = Math.round(min);
+    if (m < 60) return m + ' min';
+    return (Math.floor(m / 60) + ' h ' + (m % 60 ? (m % 60) + ' min' : '')).trim();
+  }
+  function fmtLeft(ms) {
+    var t = Math.max(1, Math.ceil(ms / 1000));
+    var m = Math.floor(t / 60);
+    var sec = t % 60;
+    return [m ? m + ' min' : '', sec ? sec + ' s' : ''].filter(Boolean).join(' ');
+  }
+  function toast(msg) {
+    var t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('is-on');
+    clearTimeout(toast.t);
+    toast.t = setTimeout(function () { t.classList.remove('is-on'); }, 3600);
+  }
+
+  // ---------- storage notice ----------
+  function renderStorageNotice() {
+    var st = E.status;
+    var box = $('#storageNotice');
+    if (!st.persistent) {
+      box.hidden = false;
+      $('#storageNoticeTitle').textContent = 'Not saving: browser storage is unavailable.';
+      $('#storageNoticeText').textContent = st.reason === 'write-failed'
+        ? 'Saving failed (storage full or blocked), so Flow Tab now keeps your garden in memory only. It will reset when you close or reload this page.'
+        : 'This browser blocks local storage (for example a private window or strict privacy settings), so Flow Tab runs in memory only. Everything resets when you close or reload this page.';
+    } else if (renderFailed) {
+      box.hidden = false;
+      $('#storageNoticeTitle').textContent = 'Some saved data looks damaged, so parts of Flow Tab couldn’t be shown.';
+      $('#storageNoticeText').textContent = 'Settings → Delete all data starts fresh. Nothing was sent anywhere.';
+    } else if (st.corrupt) {
+      box.hidden = false;
+      $('#storageNoticeTitle').textContent = 'Saved data couldn’t be read, so Flow Tab started fresh.';
+      $('#storageNoticeText').textContent = 'Nothing was sent anywhere. Your next action saves a clean copy.';
+    } else {
+      box.hidden = true;
+    }
+    var sb = $('#sampleBanner');
+    sb.hidden = !state.sampleMode;
+    $$('[data-exit-sample]').forEach(function (b) { b.disabled = !!state.session; });
+    $('#storageMode').textContent = st.persistent
+      ? 'Saving is on: data stays until you delete it here or clear this site’s data in your browser.'
+      : 'Saving is off right now (storage unavailable): data lives in memory and disappears when the page closes.';
+  }
+
+  // ---------- garden ----------
+  var SLOTS = [
+    [29, 67, 1], [71, 67, 1], [36, 52, 0.86], [64, 52, 0.86], [14, 60, 0.85], [86, 60, 0.85],
+    [20, 73, 0.92], [80, 73, 0.92], [6, 66, 0.72], [94, 66, 0.72], [50, 47, 0.72], [50, 56, 0.6],
+  ];
+  var pendingEvent = function () { return !!(state.lastEvent && !state.lastEvent.seen); };
+
+  function renderGarden() {
+    var garden = state.garden;
+    var key = garden.map(function (t) { return t.plantedAt; }).join(',');
+    var newest = garden.reduce(function (m, t) { return Math.max(m, t.plantedAt); }, 0);
+    if (lastPlantedSeen === null) lastPlantedSeen = pendingEvent() ? 0 : newest;
+    if (key !== renderedGardenKey) {
+      renderedGardenKey = key;
+      var list = $('#trees');
+      list.innerHTML = '';
+      garden.slice(0, SLOTS.length).forEach(function (tree, i) {
+        var x = SLOTS[i][0], y = SLOTS[i][1], s = SLOTS[i][2];
+        var sp = FT.speciesById(tree.species);
+        var li = document.createElement('li');
+        li.className = 'tree';
+        if (tree.plantedAt > lastPlantedSeen && !pendingEvent()) li.classList.add('is-new');
+        li.style.cssText = 'left:' + x + '%;top:' + y + '%;--s:' + s + ';z-index:' + Math.round(y) + ';--d:' + (-i * 0.9).toFixed(1) + 's';
+        // FTW-008: trees are list items (name read by screen readers), not overlapping buttons.
+        li.innerHTML = '<span class="tree__btn">' + FT.treeSVG(tree.species) + '</span>'
+          + '<span class="sr-only">' + esc(sp.name) + ', planted ' + shortDate.format(tree.plantedAt) + '</span>'
+          + '<span class="tree__tip" aria-hidden="true">' + esc(sp.name) + '<small>Planted ' + shortDate.format(tree.plantedAt) + '</small></span>';
+        list.appendChild(li);
+      });
+      if (!pendingEvent() && newest > lastPlantedSeen) lastPlantedSeen = newest;
+    }
+    var more = garden.length - SLOTS.length;
+    $('#gardenSub').textContent = 'Home garden · ' + plural(garden.length, 'tree') + (more > 0 ? ' (' + more + ' resting beyond the island)' : '');
+
+    var sp = FT.speciesFor(state.nextIndex);
+    var need = FT.costFor(state.nextIndex);
+    var have = Math.min(state.drops, need);
+    var progress = have / need;
+    var stage = FT.stageFor(progress);
+    var g = $('#growing');
+    g.className = 'growing wilt-' + state.wilt + (state.session ? ' is-watering' : '');
+    var growKey = sp.id + '-' + stage;
+    var label = FT.STAGE_NAMES[stage] + ' · ' + Math.round(progress * 100) + '%';
+    if (g.dataset.key !== growKey) {
+      g.dataset.key = growKey;
+      g.innerHTML = FT.treeSVG(sp.id, { stage: stage }) + '<span class="growing__ring" aria-hidden="true"></span><span class="growing__label">' + label + '</span>';
+    } else {
+      g.querySelector('.growing__label').textContent = label;
+    }
+    $('#growName').textContent = sp.name;
+    $('#growHave').textContent = have;
+    $('#growNeed').textContent = need;
+    $('#growFill').style.width = (progress * 100) + '%';
+    var meter = $('#growMeter');
+    meter.setAttribute('aria-valuemax', need);
+    meter.setAttribute('aria-valuenow', have);
+    meter.setAttribute('aria-valuetext', have + ' of ' + need + ' raindrops');
+    var st = $('#growState');
+    var firstOfKind = !state.garden.some(function (t) { return t.species === sp.id; });
+    if (state.wilt > 0) {
+      st.textContent = 'A little thirsty (wilt ' + state.wilt + '/3). Complete a session to revive it.';
+      st.classList.add('is-wilted');
+    } else {
+      st.textContent = FT.STAGE_NAMES[stage] + ' · ' + (need - have) + ' more ' + (need - have === 1 ? 'raindrop' : 'raindrops') + ' to ' + (firstOfKind ? 'unlock a new species' : 'plant it');
+      st.classList.remove('is-wilted');
+    }
+  }
+
+  function buildRain() {
+    var cloud = '<svg class="rain-cloud" viewBox="0 0 200 80" aria-hidden="true"><g fill="#FFFFFF"><circle cx="60" cy="48" r="28"/><circle cx="100" cy="36" r="34"/><circle cx="142" cy="50" r="26"/><rect x="40" y="46" width="124" height="30" rx="15"/></g><g fill="#E4EEF4"><rect x="44" y="62" width="116" height="14" rx="7"/></g></svg>';
+    var drops = '';
+    for (var i = 0; i < 9; i += 1) {
+      drops += '<span class="raindrop" data-css="left:' + (22 + ((i * 37) % 56)) + '%;animation-delay:' + (i * 0.17).toFixed(2) + 's"></span>';
+    }
+    setHTML($('#rain'), cloud + drops);
+  }
+
+  // ---------- focus card ----------
+  // P0-1: the chosen duration is remembered (settings.lastMinutes) and is the single source of truth.
+  function selectedMinutes() {
+    var el = document.querySelector('input[name="duration"]:checked');
+    return el ? Number(el.value) : state.settings.lastMinutes;
+  }
+
+  function renderFocus() {
+    var s = state.session;
+    $('#focusIdle').hidden = !!s;
+    $('#focusRun').hidden = !s;
+    $('#rain').classList.toggle('is-on', !!s);
+    $$('.duration__drops').forEach(function (el) {
+      var r = FT.rewardFor(Number(el.dataset.drops));
+      el.innerHTML = DROP_ICON + '+' + r;
+      el.setAttribute('aria-label', 'earns ' + r + ' raindrops');
+    });
+    var m = state.settings.lastMinutes;
+    $$('input[name="duration"]').forEach(function (r) { r.checked = Number(r.value) === m; });
+    $('#startLabel').textContent = 'Start ' + m + '-min focus';
+    var sites = state.settings.sites.length;
+    setHTML($('#blockHint'), sites
+      ? 'Distractions are simulated here. <button class="link-btn" type="button" data-goto="settings">' + plural(sites, 'site') + ' on your list</button>'
+      : 'Your distraction list is empty. <button class="link-btn" type="button" data-goto="settings">Add sites</button>');
+    if (s) {
+      $('#runLabel').textContent = 'Focusing · ' + s.minutes + ' min' + (s.demo ? ' · demo' : '');
+      var reward = Math.max(1, FT.rewardFor(s.minutes) - s.distractions);
+      $('#runReward').textContent = '+' + plural(reward, 'raindrop');
+      $('#runReward').classList.add('is-reward');
+      $('#runDistractions').textContent = s.distractions;
+      var next = nextSimSite();
+      $('#simBtn').disabled = !next;
+      $('#simNote').textContent = next
+        ? 'Shows the pause screen you’d see instead of a distracting site (' + next + ').'
+        : (sites ? 'Every site on your list is open right now (5 minutes each).' : 'Add a site in Settings to try the pause screen.');
+      tick();
+    }
+  }
+
+  function nextSimSite() {
+    var s = state.session;
+    if (!s) return '';
+    var now = Date.now();
+    var free = state.settings.sites.filter(function (d) { return !s.allowed.some(function (a) { return a.domain === d && a.until > now; }); });
+    if (!free.length) return '';
+    return free[simIndex % free.length];
+  }
+
+  // Round 2: "Pause 5 min" and the 5-minute "Continue anyway" windows, redrawn every tick.
+  function renderRunExtras(s, now) {
+    var paused = FT.isPaused(s, now);
+    var used = s.pauses >= FT.MAX_PAUSES;
+    $('#ring').classList.toggle('is-paused', paused);
+    $('#pausedChip').hidden = !paused;
+    if (paused) $('#pausedLeft').textContent = FT.fmtClock(FT.pauseLeft(s, now) * s.speed);
+    // FTW2-001: never leave keyboard focus on a control that is about to disappear.
+    var resumeHadFocus = !paused && document.activeElement === $('#resumeBtn');
+    $('#pauseBtn').hidden = paused;
+    $('#resumeBtn').hidden = !paused;
+    // "Pause used" stays focusable (aria-disabled, not disabled) so focus never drops to the page.
+    if (used) $('#pauseBtn').setAttribute('aria-disabled', 'true'); else $('#pauseBtn').removeAttribute('aria-disabled');
+    if (resumeHadFocus) $('#pauseBtn').focus({ preventScroll: true });
+    $('#pauseBtn').textContent = used ? 'Pause used' : 'Pause ' + FT.PAUSE_MINUTES + ' min';
+    var pn = paused
+      ? 'Paused: this time doesn’t count. It resumes by itself, or press Resume now. Sites stay paused meanwhile.'
+      : used ? 'You’ve used this session’s pause (one per session).'
+        : 'One pause per session. Paused time doesn’t count, and it resumes by itself after ' + FT.PAUSE_MINUTES + ' minutes.';
+    if ($('#pauseNote').textContent !== pn) $('#pauseNote').textContent = pn;
+    var open = FT.openWindows(s, now);
+    var list = $('#openSites');
+    list.hidden = !open.length;
+    open.forEach(function (a) {
+      var li = list.querySelector('[data-site="' + a.domain + '"]');
+      if (!li) {
+        li = document.createElement('li');
+        li.setAttribute('data-site', a.domain);
+        li.innerHTML = '<span><span class="os-name"></span> is open · <b class="os-left"></b> left</span><button class="btn btn--secondary btn--sm" type="button" data-visit="' + esc(a.domain) + '">Visit<span class="sr-only"> ' + esc(a.domain) + '</span></button>';
+        li.querySelector('.os-name').textContent = a.domain;
+        list.appendChild(li);
+      }
+      li.querySelector('.os-left').textContent = FT.fmtClock((a.until - now) * s.speed);
+    });
+    Array.prototype.forEach.call(list.querySelectorAll('li'), function (li) {
+      if (!open.some(function (a) { return a.domain === li.getAttribute('data-site'); })) li.remove();
+    });
+  }
+
+  // A 5-minute window ran out: like the extension, the site is paused again. If you were "on" it,
+  // the simulated site gives way to the pause screen; otherwise you just get a short notice.
+  function checkWindows(s, now) {
+    s.allowed.forEach(function (a) {
+      var k = a.domain + '@' + a.until;
+      if (a.until > now) { seenWindows[k] = true; return; }
+      if (!seenWindows[k]) return;
+      delete seenWindows[k];
+      if (siteOpen === a.domain) {
+        closeSite();
+        openPause(a.domain, true);
+      } else {
+        $('#timerStatus').textContent = a.domain + ' is paused again.';
+        toast('Your ' + FT.CONTINUE_MINUTES + ' minutes on ' + a.domain + ' are up. It’s paused again.');
+      }
+    });
+  }
+
+  var announced = '';
+  var settling = false;
+  var wasPaused = null;
+  function tick() {
+    var s = state.session;
+    if (!s) return;
+    var now = Date.now();
+    var total = FT.sessionLength(s);
+    var done = FT.focusElapsed(s, now); // FTW-004 + round 2: clamped, and paused time is left out
+    var left = Math.max(0, total - done);
+    var virtualLeft = left * s.speed;
+    $('#timer').textContent = FT.fmtClock(virtualLeft);
+    var frac = done / total;
+    $('#ringBar').style.strokeDashoffset = String(-1000 * frac);
+    if (FT.clockBeforePause(s, now)) {
+      // FTW2-004: the device clock went back past the moment Pause was pressed. The pause is undone and given back.
+      apply(E.reconcile());
+      toast('Your device clock moved back, so your pause was undone. You can pause again.');
+      $('#timerStatus').textContent = 'Your device clock moved back, so your pause was undone.';
+      return;
+    }
+    var paused = FT.isPaused(s, now);
+    $('#timerSub').textContent = paused ? 'paused' : frac >= FT.PARTIAL_THRESHOLD ? 'partial reward secured' : 'remaining';
+    if (frac >= FT.PARTIAL_THRESHOLD && announced !== s.id + '-23') {
+      announced = s.id + '-23';
+      $('#timerStatus').textContent = 'Two thirds done. A partial reward is now secured.';
+    }
+    if (wasPaused !== null && wasPaused !== paused) {
+      $('#timerStatus').textContent = paused ? 'Session paused for ' + FT.PAUSE_MINUTES + ' minutes. It resumes by itself.' : 'Session resumed.';
+    }
+    wasPaused = paused;
+    renderRunExtras(s, now);
+    checkWindows(s, now);
+    document.title = (paused ? 'Paused · ' : '') + FT.fmtClock(virtualLeft) + ' · Flow Tab';
+    if ($('#pauseDialog').open) updatePause();
+    if ($('#siteDialog').open) updateSite();
+    if ($('#giveUpDialog').open) {
+      var gt = giveUpText();
+      if ($('#giveUpText').textContent !== gt) $('#giveUpText').textContent = gt;
+    }
+    if (now >= s.endsAt && !settling) {
+      settling = true;
+      // Let the pause screen show "Session finished" briefly before settling.
+      setTimeout(function () { settling = false; apply(E.reconcile()); }, $('#pauseDialog').open ? 1500 : 0);
+    }
+  }
+
+  function clock() {
+    var now = new Date();
+    $('#clock').textContent = timeFmt.format(now);
+    var h = now.getHours();
+    $('#greeting').textContent = h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+    if (!state.session) document.title = 'Flow Tab · Focus garden';
+  }
+
+  // ---------- top stats ----------
+  function renderStats() {
+    var pill = $('#dropPill');
+    var num = $('#dropCount');
+    var target = state.drops;
+    pill.setAttribute('aria-label', plural(target, 'raindrop'));
+    if (shownDrops === null || reduceMotion.matches) {
+      shownDrops = target;
+      num.textContent = target;
+    } else if (target !== shownDrops) {
+      var from = shownDrops;
+      shownDrops = target;
+      var steps = Math.min(12, Math.abs(target - from));
+      var i = 0;
+      pill.classList.remove('is-ticking');
+      void pill.offsetWidth;
+      pill.classList.add('is-ticking');
+      clearInterval(renderStats.iv);
+      renderStats.iv = setInterval(function () {
+        i += 1;
+        num.textContent = Math.round(from + ((target - from) * i) / steps);
+        if (i >= steps) { clearInterval(renderStats.iv); num.textContent = target; setTimeout(function () { pill.classList.remove('is-ticking'); }, 500); }
+      }, 70);
+    }
+    // P0-2: in demo mode the header shows a clearly labelled demo streak; the real streak is kept separately.
+    // FTW-001: the real streak only ever uses your real store, never the sample garden.
+    var demo = state.settings.demo;
+    var realSessions = state.sampleMode ? E.loadReal().sessions : state.sessions;
+    var real = FT.streaks(realSessions.filter(function (x) { return !x.demo && !x.sample; }));
+    var dem = FT.streaks(realSessions.filter(function (x) { return x.demo && !x.sample; }));
+    var smp = FT.streaks(state.sampleMode ? state.sessions : []);
+    var kind = state.sampleMode ? 'sample' : demo ? 'demo' : 'real';
+    var sp = $('#streakPill');
+    sp.classList.toggle('is-demo', kind !== 'real');
+    $('#streakCount').textContent = kind === 'sample' ? smp.current : kind === 'demo' ? dem.current : real.current;
+    $('#streakLabel').textContent = kind === 'sample' ? 'sample streak' : kind === 'demo' ? 'demo streak' : 'day streak';
+    $('#streakTip').textContent = kind === 'sample'
+      ? 'Sample streak: from the sample garden’s made-up sessions. Your real streak (' + plural(real.current, 'day') + ') is kept separately and comes back when you exit the sample garden.'
+      : kind === 'demo'
+        ? 'Demo streak: days with a completed demo-mode session. Your real streak (' + plural(real.current, 'day') + ') is kept separately and comes back when demo mode is off.'
+        : 'Day streak: days in a row with at least one completed session.';
+    // P0-3: the chip only fades in and out; its space is always reserved so nothing shifts.
+    $('#demoBadge').classList.toggle('is-on', demo);
+  }
+
+  // ---------- journey ----------
+  var ICONS = {
+    completed: DROP_ICON,
+    partial: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5C9 7 5.5 10.6 5.5 14.6A6.5 6.5 0 0 0 18.5 14.6C18.5 10.6 15 7 12 2.5Z" fill="none" stroke="#C9A200" stroke-width="1.8"/><path d="M5.6 15h12.8A6.5 6.5 0 0 1 5.6 15Z" fill="#F2C94C"/></svg>',
+    incomplete: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19c0-7 4-12 13-13-1 8-5 12-11 12" fill="#B9BDF3" stroke="#6A4FD0" stroke-width="1.6" stroke-linejoin="round"/><path d="M5 20c3-4 6-7 9-9" stroke="#6A4FD0" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>',
+  };
+  var STATUS_LABEL = { completed: 'Completed', partial: 'Partial', incomplete: 'Not completed' };
+
+  function currentJourneyMode() {
+    var m = journeyMode || (state.sampleMode ? 'sample' : state.settings.demo ? 'demo' : 'real');
+    return m === 'sample' && !state.sampleMode ? 'real' : m;
+  }
+
+  function renderJourney() {
+    // Real and Demo always come from your real store; Sample only from the sample store (FTW-001).
+    var realState = state.sampleMode ? E.loadReal() : state;
+    var mode = currentJourneyMode();
+    $('#segSample').hidden = !state.sampleMode;
+    $$('input[name="jmode"]').forEach(function (r) { r.checked = r.value === mode; });
+    var real = realState.sessions.filter(function (x) { return !x.sample; });
+    var all = mode === 'sample' ? state.sessions : real;
+    var sessions = mode === 'sample' ? state.sessions : real.filter(function (x) { return mode === 'demo' ? x.demo : !x.demo; });
+    var gardenState = mode === 'sample' ? state : realState;
+    var demoCount = real.filter(function (x) { return x.demo; }).length;
+    var banner = $('#demoNote');
+    banner.classList.toggle('is-demo', mode !== 'real');
+    banner.textContent = mode === 'sample'
+      ? 'Showing the sample garden: made-up sessions for trying Flow Tab. They never count in your real stats or streak.'
+      : mode === 'demo'
+        ? 'Showing demo stats: demo sessions run at 1 min = 1 s, so their minutes and streak are kept apart from your real ones.'
+        : 'Showing real stats.' + (demoCount ? ' ' + plural(demoCount, 'demo session') + ' are left out (switch to Demo to see them).' : '') + (state.sampleMode ? ' The sample garden is not included.' : '');
+    var st = FT.streaks(sessions);
+    var completed = sessions.filter(function (x) { return x.status === 'completed'; }).length;
+    var focused = sessions.reduce(function (a, x) { return a + (x.focusedMinutes || 0); }, 0);
+    var flame = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2.4 1.2-4 2.6-5.2.2 1.8 1 2.9 2.2 3.4C11 8.6 11 5.4 12 2Z" fill="#E8890C"/></svg>';
+    var tag = mode !== 'real' ? ' <span class="stat__tag">' + mode + '</span>' : '';
+    $('#statGrid').innerHTML = [
+      ['stat--streak', flame + ' Current streak' + tag, st.current + '<small>' + (st.current === 1 ? 'day' : 'days') + '</small>'],
+      ['', 'Best streak' + tag, st.best + '<small>' + (st.best === 1 ? 'day' : 'days') + '</small>'],
+      ['', 'Time focused' + tag, fmtMinutes(focused).replace(/ (min|h)/g, '<small>$1</small>')],
+      ['', 'Completed' + tag, completed + '<small>of ' + sessions.length + '</small>'],
+      ['', 'Trees planted' + (mode === 'sample' ? tag : ''), gardenState.garden.length + '<small>· ' + gardenState.totalDrops + ' raindrops earned</small>'],
+    ].map(function (r) { return '<div class="stat ' + r[0] + '"><p class="stat__k">' + r[1] + '</p><p class="stat__v">' + r[2] + '</p></div>'; }).join('');
+
+    var days = [];
+    for (var i = 6; i >= 0; i -= 1) {
+      var d = new Date();
+      d.setDate(d.getDate() - i);
+      days.push({ key: FT.dayKey(d.getTime()), label: weekdayFmt.format(d), min: 0, today: i === 0 });
+    }
+    sessions.forEach(function (x) {
+      var dd = days.find(function (y) { return y.key === FT.dayKey(x.endedAt); });
+      if (dd) dd.min += x.focusedMinutes || 0;
+    });
+    var max = Math.max(60, Math.max.apply(null, days.map(function (x) { return x.min; })));
+    var chart = $('#weekChart');
+    chart.setAttribute('aria-label', (mode === 'demo' ? 'Demo minutes' : 'Minutes') + ' focused in the last 7 days: ' + days.map(function (x) { return x.label + ' ' + Math.round(x.min); }).join(', '));
+    setHTML(chart, days.map(function (x, j) {
+      return '<div class="bar' + (x.today ? ' is-today' : '') + '" data-css="--i:' + j + '">'
+        + '<span class="bar__val">' + Math.round(x.min) + '</span>'
+        + '<span class="bar__col' + (x.min ? '' : ' is-empty') + '" data-css="height:' + Math.max(3, (x.min / max) * 78) + '%"></span>'
+        + '<span class="bar__day">' + x.label + '</span></div>';
+    }).join(''));
+
+    $('#historyEmpty').hidden = all.length > 0;
+    $('#historyList').innerHTML = all.slice(0, 60).map(function (x) {
+      var dist = (x.distractions ? ' · ' + plural(x.distractions, 'distraction') : '') + (x.pauses ? ' · ' + plural(x.pauses, 'pause') : '');
+      var focusedTxt = x.status === 'completed' ? x.minutes + ' min' : Math.floor(x.focusedMinutes) + ' of ' + x.minutes + ' min';
+      return '<li class="history__item">'
+        + '<span class="history__icon history__icon--' + x.status + '">' + ICONS[x.status] + '</span>'
+        + '<span class="history__main"><span class="history__title">' + x.minutes + '-min focus' + (x.demo ? ' <span class="demo-tag">demo</span>' : '') + (x.sample ? ' <span class="demo-tag">sample</span>' : '') + '</span>'
+        + '<span class="history__meta">' + dayLabel(x.startedAt) + ', ' + timeFmt.format(x.startedAt) + ' · ' + focusedTxt + dist + '</span></span>'
+        + '<span class="badge badge--' + x.status + '">' + STATUS_LABEL[x.status] + '</span>'
+        + '<span class="history__drops' + (x.drops ? '' : ' is-zero') + '" aria-label="' + plural(x.drops, 'raindrop') + '">+' + x.drops + '</span>'
+        + '</li>';
+    }).join('');
+  }
+
+  // ---------- settings ----------
+  function renderSettings() {
+    var sites = state.settings.sites;
+    $('#demoToggle').checked = state.settings.demo;
+    $('#demoToggle').disabled = !!state.session;
+    var x = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+    $('#siteList').innerHTML = sites.map(function (d) {
+      return '<li class="site"><span class="site__dot" aria-hidden="true"></span>' + esc(d)
+        + '<button class="site__remove" type="button" data-remove="' + esc(d) + '" aria-label="Remove ' + esc(d) + '">' + x + '</button></li>';
+    }).join('');
+    var busy = !!state.session;
+    $('#seedBtn').hidden = !!state.sampleMode;
+    $('#exitSampleBtn').hidden = !state.sampleMode;
+    $('#exitSampleBtn').disabled = busy;
+    $('#sampleText').textContent = state.sampleMode
+      ? 'You’re in the sample garden. It’s stored separately; exiting deletes only the sample and brings back your real garden exactly as it was.'
+      : 'Opens a separate sample garden (4 trees, 26 raindrops, 15 made-up sessions) to explore. Your real garden, raindrops and journey are not changed, and sample sessions never count in your real stats or streak.';
+    $('#seedBtn').disabled = busy;
+    $('#resetBtn').disabled = busy;
+    $('#dataLockNote').hidden = !busy;
+    renderStorageNotice();
+  }
+
+  // ---------- simulated pause screen ----------
+  function openPause(forSite, again) {
+    var site = forSite || nextSimSite();
+    if (!state.session || !site) return;
+    pauseSite = site;
+    if (!forSite) simIndex += 1;
+    var dlg = $('#pauseDialog');
+    document.body.classList.remove('is-evaporating');
+    $('#pauseTitle').textContent = 'Your garden is waiting.';
+    $('#again').hidden = !again;
+    $('#again').textContent = again ? 'Your ' + FT.CONTINUE_MINUTES + ' minutes on ' + site + ' are up.' : '';
+    $('#site').textContent = site;
+    $('#noteSite').textContent = site;
+    $('#back').hidden = false;
+    $('#continue').hidden = false;
+    $('#back').disabled = false;
+    $('#continue').disabled = false;
+    $('#status').textContent = again ? site + ' is paused again.' : '';
+    updatePause();
+    if (!dlg.open) dlg.showModal();
+    $('#back').focus();
+  }
+  function updatePause() {
+    var s = state.session;
+    if (!s) return;
+    var now = Date.now();
+    if (now >= s.endsAt) {
+      $('#pauseTitle').textContent = 'Session finished. Enjoy!';
+      $('#again').hidden = true;
+      $('#left').textContent = 'Your focus time is over. In the extension, the site would open now.';
+      $('#status').textContent = 'Session finished.';
+      $('#continue').hidden = true;
+      $('#back').hidden = true;
+      return;
+    }
+    var left = Math.max(0, FT.sessionLength(s) - FT.focusElapsed(s, now)) * s.speed;
+    var reward = Math.max(1, FT.rewardFor(s.minutes) - s.distractions);
+    var paused = FT.isPaused(s, now);
+    $('#pauseEyebrow').textContent = paused ? 'Simulated · Focus session paused' : 'Simulated · Focus session in progress';
+    $('#left').textContent = paused
+      ? 'Your ' + s.minutes + '-min focus is paused (it resumes by itself in ' + FT.fmtClock(FT.pauseLeft(s, now) * s.speed) + '), with ' + FT.fmtClock(left) + ' still to go and +' + plural(reward, 'raindrop') + ' waiting.'
+      : FT.fmtClock(left) + ' left in your ' + s.minutes + '-min focus, with +' + plural(reward, 'raindrop') + ' waiting.';
+  }
+  function closePause() {
+    var dlg = $('#pauseDialog');
+    if (dlg.open) dlg.close();
+    document.body.classList.remove('is-evaporating');
+  }
+  $('#pauseDialog').addEventListener('close', function () {
+    document.body.classList.remove('is-evaporating');
+    if ($('#siteDialog').open) return;
+    var b = state.session ? $('#simBtn') : $('#startBtn');
+    if (b && !b.disabled && !$('#resultDialog').open) b.focus({ preventScroll: true });
+  });
+  $('#pauseDialog').addEventListener('cancel', function (e) { if ($('#continue').disabled) e.preventDefault(); });
+  $('#simBtn').addEventListener('click', function () { openPause(); });
+  $('#back').addEventListener('click', function () { closePause(); toast('Back to focus. Your garden thanks you.'); });
+  $('#continue').addEventListener('click', function () {
+    var site = pauseSite;
+    $('#continue').disabled = true;
+    $('#back').disabled = true;
+    $('#status').textContent = 'One raindrop evaporated. Opening ' + site + ' for ' + FT.CONTINUE_MINUTES + ' minutes.';
+    document.body.classList.add('is-evaporating');
+    if (!run(function () { return E.distraction(site); })) {
+      document.body.classList.remove('is-evaporating');
+      $('#continue').disabled = false;
+      $('#back').disabled = false;
+      return;
+    }
+    setTimeout(function () {
+      closePause();
+      if (state.session) openSite(site);
+    }, reduceMotion.matches ? 50 : 900);
+  });
+
+  // ---------- simulated site (open for 5 minutes) ----------
+  function windowFor(site) {
+    var s = state.session;
+    var now = Date.now();
+    return s ? s.allowed.filter(function (a) { return a.domain === site && a.until > now; })[0] : null;
+  }
+  function openSite(site) {
+    if (!windowFor(site)) return;
+    siteOpen = site;
+    $('#siteUrl').textContent = 'https://' + site;
+    $('#siteDialogTitle').textContent = site;
+    updateSite();
+    var dlg = $('#siteDialog');
+    if (!dlg.open) dlg.showModal();
+    $('#siteBack').focus();
+  }
+  function updateSite() {
+    var s = state.session;
+    var w = windowFor(siteOpen);
+    if (s && w) $('#siteLeft').textContent = FT.fmtClock((w.until - Date.now()) * s.speed);
+  }
+  function closeSite() {
+    siteOpen = '';
+    var dlg = $('#siteDialog');
+    if (dlg.open) dlg.close();
+  }
+  $('#siteDialog').addEventListener('close', function () {
+    siteOpen = '';
+    if ($('#pauseDialog').open || $('#resultDialog').open) return;
+    var b = state.session ? $('#simBtn') : $('#startBtn');
+    if (b && !b.disabled) b.focus({ preventScroll: true });
+  });
+  $('#siteBack').addEventListener('click', function () { closeSite(); });
+  $('#openSites').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-visit]');
+    if (b) openSite(b.getAttribute('data-visit'));
+  });
+  $('#pauseBtn').addEventListener('click', function () {
+    if ($('#pauseBtn').getAttribute('aria-disabled') === 'true') { toast('This session’s pause is already used.'); return; }
+    if (run(E.pause) && !$('#resumeBtn').hidden) $('#resumeBtn').focus();
+  });
+  $('#resumeBtn').addEventListener('click', function () { if (run(E.resume)) $('#pauseBtn').focus(); });
+
+  // ---------- dialogs ----------
+  function burst() {
+    var colors = ['#7EAE1C', '#FFF096', '#A2ABF0', '#F5A9CB', '#6FB7F0', '#DAE48D'];
+    var html = '';
+    for (var i = 0; i < 18; i += 1) {
+      var a = (i / 18) * Math.PI * 2;
+      var r = 90 + (i % 3) * 22;
+      html += '<i data-css="background:' + colors[i % colors.length] + ';--x:' + Math.round(Math.cos(a) * r) + 'px;--y:' + Math.round(Math.sin(a) * r) + 'px"></i>';
+    }
+    return '<div class="burst" aria-hidden="true">' + html + '</div>';
+  }
+  function dropsArt(n) {
+    var count = Math.max(1, Math.min(10, n));
+    var html = '';
+    for (var i = 0; i < count; i += 1) {
+      var col = i % 5;
+      var row = Math.floor(i / 5);
+      var x = (col - 2) * 30 + (row ? 15 : 0);
+      var y = 40 + row * 34 - Math.abs(col - 2) * 6;
+      html += DROP_ICON.replace('class="drop-icon"', 'class="drop-icon" data-css="--i:' + i + ';--x:' + x + 'px;--y:' + y + 'px"');
+    }
+    return '<div class="drops-fall" aria-hidden="true">' + html + '</div>';
+  }
+
+  function showResult() {
+    var ev = state.lastEvent;
+    var dlg = $('#resultDialog');
+    if (!ev || ev.seen || dlg.open) return;
+    if ($('#pauseDialog').open) closePause();
+    if ($('#siteDialog').open) closeSite();
+    if ($('#giveUpDialog').open) $('#giveUpDialog').close();
+    var rec = state.sessions[0] || { focusedMinutes: 0 };
+    var art = $('#resultArt');
+    var facts = [];
+    var list = ev.unlocked || [];
+    var unlocked = list.length ? (list.find(function (u) { return u.firstOfKind; }) || list[list.length - 1]) : null;
+    var nextSp = FT.speciesFor(state.nextIndex);
+    var toGo = FT.costFor(state.nextIndex) - Math.min(state.drops, FT.costFor(state.nextIndex));
+    var focusedMin = Math.floor(rec.focusedMinutes || 0);
+    var eyebrow, title, text, html;
+    if (ev.type === 'completed' && unlocked) {
+      var sp = FT.speciesById(unlocked.species);
+      var extra = list.length > 1 ? ' Together with it, ' + plural(list.length - 1, 'more tree') + ' took root.' : '';
+      eyebrow = list.length > 1 ? list.length + ' new trees planted' : unlocked.firstOfKind ? 'New species unlocked' : 'New tree planted';
+      title = sp.name;
+      text = sp.blurb + ' Your +' + ev.drops + ' raindrops helped it bloom, and it’s now planted in your garden.' + extra;
+      html = '<div class="unlock"><div class="halo"></div>'
+        + FT.treeSVG(sp.id, { stage: 0, className: 'stage-svg s0' }) + FT.treeSVG(sp.id, { stage: 1, className: 'stage-svg s1' })
+        + FT.treeSVG(sp.id, { stage: 2, className: 'stage-svg s2' }) + FT.treeSVG(sp.id, { stage: 4, className: 'stage-svg s4' }) + burst() + '</div>';
+      facts.push('+' + plural(ev.drops, 'raindrop'), plural(state.garden.length, 'tree') + ' in your garden');
+    } else if (ev.type === 'completed') {
+      eyebrow = 'Congrats! Session complete';
+      title = '+' + ev.drops + ' ' + (ev.drops === 1 ? 'raindrop' : 'raindrops');
+      text = ev.wiltBefore > 0
+        ? 'Your ' + nextSp.name + ' drank it all up and has fully recovered.'
+        : 'Your ' + nextSp.name + ' drank it all up. ' + toGo + ' more to go.';
+      html = dropsArt(ev.drops);
+      facts.push(ev.minutes + ' min focused');
+    } else if (ev.type === 'partial' && ev.drops === 0) {
+      // FTW-003: distractions used up the whole partial reward; say so and don't draw a drop.
+      eyebrow = 'Ended early · Partial';
+      title = 'You almost made it';
+      text = 'You focused ' + focusedMin + ' of ' + ev.minutes + ' minutes, past 2/3 of the session. The partial reward was +' + FT.partialRewardFor(ev.minutes) + ', but each “Continue anyway” took 1 raindrop, so this session earned 0 raindrops. Your tree didn’t wilt, and it’s logged as partial (not completed).';
+      html = '';
+    } else if (ev.type === 'partial') {
+      eyebrow = 'Ended early · Partial';
+      title = 'You almost made it: +' + ev.drops + ' ' + (ev.drops === 1 ? 'raindrop' : 'raindrops');
+      text = 'You focused ' + focusedMin + ' of ' + ev.minutes + ' minutes, past 2/3 of the session, so you keep a partial reward (half the reward, minus 1 raindrop per “Continue anyway”). It’s logged as partial (not completed) and doesn’t count toward your streak.';
+      html = dropsArt(ev.drops);
+    } else {
+      eyebrow = 'Not completed';
+      title = 'Sometimes it’s okay to give up.';
+      text = 'You ended after ' + focusedMin + ' of ' + ev.minutes + ' minutes, so this session earned no raindrops and your ' + nextSp.name + ' wilted a little. It will recover after your next completed session. Your ' + plural(state.drops, 'raindrop') + ' and ' + plural(state.garden.length, 'tree') + ' are safe.';
+      var stage = FT.stageFor(Math.min(state.drops, FT.costFor(state.nextIndex)) / FT.costFor(state.nextIndex));
+      html = '<div class="growing wilt-art wilt-' + state.wilt + '">' + FT.treeSVG(nextSp.id, { stage: Math.max(1, stage) }) + '</div>';
+      facts.push('Logged as not completed', 'Banked raindrops kept');
+    }
+    if (ev.distractions) {
+      var full = ev.type === 'completed' ? FT.rewardFor(ev.minutes) : ev.type === 'partial' ? FT.partialRewardFor(ev.minutes) : 0;
+      var lost = Math.max(0, full - ev.drops);
+      facts.push(lost > 0 ? plural(lost, 'raindrop') + ' evaporated (' + plural(ev.distractions, 'distraction') + ')' : plural(ev.distractions, 'distraction'));
+    }
+    setHTML(art, html);
+    $('#resultEyebrow').textContent = eyebrow;
+    $('#resultTitle').textContent = title;
+    $('#resultText').textContent = text;
+    $('#resultFacts').innerHTML = facts.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('');
+    $('#resultOk').textContent = unlocked ? 'Plant it in my garden' : 'Back to my garden';
+    $('#timerStatus').textContent = '';
+    dlg.showModal();
+  }
+
+  $('#resultDialog').addEventListener('close', function () {
+    renderedGardenKey = ''; // re-render so the new tree plays its planting animation
+    if (closingFromSync) { closingFromSync = false; renderGarden(); return; }
+    run(E.ack);
+    // P0-1b: hand focus straight back to the chosen duration so the next click/keypress lands.
+    var r = document.querySelector('input[name="duration"]:checked');
+    if (r && !$('#view-garden').hidden && !state.session) r.focus({ preventScroll: true });
+  });
+  $('#resultOk').addEventListener('click', function () { $('#resultDialog').close(); });
+
+  // ---------- render ----------
+  // FTW-002: a render error (e.g. hand-edited data) must never leave a half-drawn page without a word.
+  function render() {
+    try {
+      renderStats();
+      renderGarden();
+      renderFocus();
+      renderJourney();
+      renderSettings();
+      showResult();
+      renderFailed = false;
+    } catch (err) {
+      renderFailed = true;
+      try { console.warn('Flow Tab render problem', err); } catch (e) { /* ignore */ }
+    }
+    renderStorageNotice();
+  }
+
+  // ---------- navigation ----------
+  function showView(name, focus) {
+    var views = ['garden', 'journey', 'settings'];
+    var v = views.indexOf(name) >= 0 ? name : 'garden';
+    views.forEach(function (x) {
+      var el = $('#view-' + x);
+      var active = x === v;
+      if (active && el.hidden) { el.classList.remove('is-entering'); void el.offsetWidth; el.classList.add('is-entering'); }
+      el.hidden = !active;
+    });
+    $$('.tab').forEach(function (t) {
+      if (t.dataset.view === v) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+    });
+    if (focus) $('#view-' + v + ' h1').focus({ preventScroll: true });
+  }
+  function go(view, focus) {
+    try { history.replaceState(null, '', '#' + view); } catch (e) { /* some file:// setups refuse; the view still changes */ }
+    showView(view, focus);
+  }
+  $$('h1').forEach(function (h) { h.setAttribute('tabindex', '-1'); });
+  $$('.tab').forEach(function (t) { t.addEventListener('click', function () { go(t.dataset.view); }); });
+  document.addEventListener('click', function (e) {
+    var g = e.target.closest('[data-goto]');
+    if (g) go(g.dataset.goto, true);
+    var link = e.target.closest('[data-view-link]');
+    if (link) { e.preventDefault(); go('garden'); }
+  });
+  window.addEventListener('hashchange', function () { showView(location.hash.slice(1)); });
+
+  // ---------- actions ----------
+  // P0-1: save the duration the moment it changes (synchronously), so reloads and other tabs agree.
+  $$('input[name="duration"]').forEach(function (r) {
+    r.addEventListener('change', function () {
+      if (!r.checked) return;
+      var m = Number(r.value);
+      $('#startLabel').textContent = 'Start ' + m + '-min focus';
+      run(function () { return E.settings({ lastMinutes: m }); });
+    });
+  });
+  $('#startBtn').addEventListener('click', function () {
+    var btn = $('#startBtn');
+    btn.disabled = true;
+    var ok = run(function () { return E.start(selectedMinutes()); });
+    btn.disabled = false;
+    if (ok) $('#giveUpBtn').focus();
+  });
+  $('#streakPill').addEventListener('click', function () { $('#streakPill').classList.toggle('show-tip'); });
+  $('#streakPill').addEventListener('blur', function () { $('#streakPill').classList.remove('show-tip'); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') $('#streakPill').classList.remove('show-tip'); });
+
+  // FTW-012: the text is recomputed every tick while the dialog is open, so it always matches what "Quit now" will do.
+  function giveUpText() {
+    var s = state.session;
+    if (!s) return '';
+    var now = Math.max(s.startedAt, Date.now()); // FTW-004: a clock that went backwards counts as "just started"
+    var total = FT.sessionLength(s);
+    var doneMs = FT.focusElapsed(s, now); // round 2: paused time doesn't count
+    var frac = doneMs / total;
+    var done = Math.max(0, Math.floor(s.minutes * Math.min(1, frac)));
+    var partial = Math.max(0, FT.partialRewardFor(s.minutes) - s.distractions);
+    var toMark = (total * FT.PARTIAL_THRESHOLD - doneMs) * s.speed;
+    var pausedNote = FT.isPaused(s, now) ? ' (your pause doesn’t count)' : '';
+    if (now >= s.endsAt) return 'Your time is already up, so this session counts as completed with the full reward.';
+    if (frac >= FT.PARTIAL_THRESHOLD) {
+      return partial > 0
+        ? 'You’re past 2/3 of this session, so quitting now keeps a partial reward of +' + partial + ' ' + (partial === 1 ? 'raindrop' : 'raindrops') + '. It will be logged as partial, not completed, and won’t count toward your streak.'
+        : 'You’re past 2/3 of this session, but your “Continue anyway” choices used up the partial reward, so quitting now earns 0 raindrops. Your tree won’t wilt, and it will be logged as partial, not completed.';
+    }
+    return 'You’re ' + done + ' of ' + s.minutes + ' ' + (s.minutes === 1 ? 'minute' : 'minutes') + ' in' + pausedNote + '. Quitting now counts as not completed: no raindrops from this session and your growing tree wilts a little (it recovers after your next completed session). Raindrops you already have and your garden stay safe. Focus ' + fmtLeft(toMark) + ' longer to keep a partial reward.';
+  }
+  $('#giveUpBtn').addEventListener('click', function () {
+    if (!state.session) return;
+    $('#giveUpText').textContent = giveUpText();
+    $('#giveUpDialog').showModal();
+  });
+  $('#keepGoing').addEventListener('click', function () { $('#giveUpDialog').close(); });
+  $('#confirmGiveUp').addEventListener('click', function () {
+    $('#giveUpDialog').close();
+    run(E.giveup);
+  });
+
+  $$('input[name="jmode"]').forEach(function (r) {
+    r.addEventListener('change', function () { if (r.checked) { journeyMode = r.value; renderJourney(); } });
+  });
+  $('#demoToggle').addEventListener('change', function (e) {
+    var on = e.target.checked;
+    journeyMode = null; // follow the mode again
+    if (run(function () { return E.settings({ demo: on }); })) toast(on ? 'Demo mode on: 1 focus minute = 1 second' : 'Demo mode off');
+  });
+  $('#siteForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var input = $('#siteInput');
+    var domain = FT.normalizeDomain(input.value);
+    var err = $('#siteError');
+    if (!domain) {
+      var host = input.value.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').split(/[/?#:]/)[0].replace(/^www\./, '');
+      err.textContent = FT.isPublicSuffix(host)
+        ? host + ' is shared by many sites. Add the specific site instead, e.g. bbc.' + host
+        : 'Enter a site like youtube.com';
+      input.setAttribute('aria-invalid', 'true');
+      return;
+    }
+    if (state.settings.sites.indexOf(domain) >= 0) { err.textContent = domain + ' is already on the list'; return; }
+    err.textContent = '';
+    input.removeAttribute('aria-invalid');
+    if (run(function () { return E.settings({ sites: state.settings.sites.concat([domain]) }); })) {
+      input.value = '';
+      toast(domain + ' added');
+    }
+  });
+  $('#siteList').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-remove]');
+    if (!btn) return;
+    var d = btn.dataset.remove;
+    if (run(function () { return E.settings({ sites: state.settings.sites.filter(function (x) { return x !== d; }) }); })) {
+      toast(d + ' removed');
+      $('#siteInput').focus();
+    }
+  });
+  // FTW-001: opening the sample asks first; it never overwrites your real data.
+  $('#seedBtn').addEventListener('click', function () { $('#seedDialog').showModal(); });
+  $('#cancelSeed').addEventListener('click', function () { $('#seedDialog').close(); });
+  $('#confirmSeed').addEventListener('click', function () {
+    $('#seedDialog').close();
+    lastPlantedSeen = Date.now();
+    journeyMode = null;
+    if (run(E.seed)) toast('Sample garden opened. Your real garden is safe.');
+  });
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('[data-exit-sample]')) return;
+    lastPlantedSeen = Date.now();
+    journeyMode = null;
+    shownDrops = null;
+    if (run(E.exitSample)) toast('Sample garden closed. Back to your real garden.');
+  });
+  $('#resetBtn').addEventListener('click', function () { $('#resetDialog').showModal(); });
+  $('#cancelReset').addEventListener('click', function () { $('#resetDialog').close(); });
+  $('#confirmReset').addEventListener('click', function () {
+    $('#resetDialog').close();
+    journeyMode = null;
+    shownDrops = null;
+    if (run(E.deleteAll)) toast('All Flow Tab data deleted from this browser');
+  });
+
+  // ---------- boot ----------
+  setHTML($('#island'), FT.islandSVG());
+  $('#dropIcon').innerHTML = DROP_ICON;
+  buildRain();
+  clock();
+  setInterval(clock, 1000);
+  setInterval(tick, 200);
+  showView(location.hash.slice(1) || 'garden');
+  apply(E.reconcile()); // a session that ended while the page was closed is settled (and celebrated) now
+})();
