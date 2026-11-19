@@ -1,4 +1,4 @@
-/* Flow Tab: shared tokens and components. Palette from the Flow case study
+/* QFlou: shared tokens and components. Palette from the Flow case study
    (#7EAE1C, #A2ABF0, #DAE48D, #7F50E8, #FFF096, #5A5A5A) with darker text-safe variants. */
 @font-face { font-family: 'Darumadrop One'; src: url('../fonts/DarumadropOne-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
 @font-face { font-family: 'Fredoka'; src: url('../fonts/Fredoka-Variable.woff2') format('woff2'); font-weight: 300 700; font-display: swap; }

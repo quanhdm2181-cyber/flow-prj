@@ -1,4 +1,4 @@
-# Sample HTTP security headers for deploying Flow Tab (web) on a static host.
+# Sample HTTP security headers for deploying QFlou (web) on a static host.
 # REQUIRED when deploying: frame-ancestors / X-Frame-Options (anti-clickjacking) and HSTS only work as
 # real HTTP headers, never from the <meta> tag in index.html. HSTS only takes effect over HTTPS.
 # Format: Netlify / Cloudflare Pages "_headers". On another host (nginx, Apache, S3+CloudFront, Vercel),
@@ -12,4 +12,4 @@
   Referrer-Policy: no-referrer
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-origin
-  Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), browsing-topics=()
+  Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()

@@ -2,11 +2,19 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>New Tab · Flow Tab</title>
+  <meta name="description" content="QFlou: a focus garden that grows while you work. All data stays in this browser.">
+  <title>QFlou · Focus garden</title>
   <link rel="icon" href="icons/icon32.png">
   <link rel="stylesheet" href="css/base.css">
-  <link rel="stylesheet" href="css/newtab.css">
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/ext.css">
+  <script defer src="js/shared.js"></script>
+  <script defer src="js/trees.js"></script>
+  <script defer src="js/engine.js"></script>
+  <script defer src="js/app.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -18,31 +26,43 @@
   </div>
 
   <header class="topbar">
+  <div class="topbar__left">
     <a class="brand" href="#garden" data-view-link="garden">
       <svg class="brand__mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><circle cx="20" cy="20" r="20" fill="#7EAE1C"/><path d="M20 7C16.5 12.4 12.5 16.2 12.5 21.2a7.5 7.5 0 0 0 15 0C27.5 16.2 23.5 12.4 20 7Z" fill="#fff"/><path d="M20 30c0-5 1.8-8.2 5-10" stroke="#7EAE1C" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>
-      <span class="brand__name">Flow<span class="brand__tab">Tab</span></span>
+      <span class="brand__name"><span class="brand__q">Q</span>Flou</span>
     </a>
+  </div>
     <nav class="tabs" aria-label="Sections">
       <button class="tab" type="button" data-view="garden" aria-current="page">My Garden</button>
       <button class="tab" type="button" data-view="journey">My Journey</button>
       <button class="tab" type="button" data-view="settings">Settings</button>
     </nav>
     <div class="stats">
-      <span class="demo-badge" id="demoBadge" hidden>Demo mode · 1 min = 1 s</span>
-      <div class="pill pill--drops" id="dropPill" title="Water drops ready to grow your next tree">
+      <div class="pill pill--drops" id="dropPill">
         <span class="pill__icon" id="dropIcon"></span>
         <span class="pill__num" id="dropCount">0</span>
-        <span class="pill__label">drops</span>
+        <span class="pill__label">raindrops</span>
       </div>
-      <div class="pill pill--streak" title="Day streak: days in a row with a completed session">
-        <svg class="pill__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2.4 1.2-4 2.6-5.2.2 1.8 1 2.9 2.2 3.4C11 8.6 11 5.4 12 2Z" fill="#FF9F43"/><path d="M12 12c.6 2 2.4 2.8 2.4 4.8a2.4 2.4 0 0 1-4.8 0c0-1.6.9-2.6 2.4-4.8Z" fill="#FFD25E"/></svg>
-        <span class="pill__num" id="streakCount">0</span>
-        <span class="pill__label">day streak</span>
+      <div class="pill-wrap">
+        <button class="pill pill--streak" id="streakPill" type="button" aria-describedby="streakTip">
+          <svg class="pill__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2.4 1.2-4 2.6-5.2.2 1.8 1 2.9 2.2 3.4C11 8.6 11 5.4 12 2Z" fill="#FF9F43"/><path d="M12 12c.6 2 2.4 2.8 2.4 4.8a2.4 2.4 0 0 1-4.8 0c0-1.6.9-2.6 2.4-4.8Z" fill="#FFD25E"/></svg>
+          <span class="pill__num" id="streakCount">0</span>
+          <span class="pill__label" id="streakLabel">day streak</span>
+        </button>
+        <span class="tip" id="streakTip" role="tooltip">Day streak: days in a row with at least one completed session.</span>
       </div>
     </div>
   </header>
 
+  <div class="framed-notice" id="framedNotice" role="alert" hidden>
+    <p><strong><span data-app-name>QFlou</span> can’t run inside another page.</strong> Open it directly in its own browser tab.</p>
+  </div>
+
   <main id="main">
+    <div class="storage-notice" id="storageNotice" role="status" hidden>
+      <svg class="storage-notice__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l9 16H3z" fill="#FFE36B" stroke="#8A6A00" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9v5" stroke="#5E4B00" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="16.8" r="1.1" fill="#5E4B00"/></svg>
+      <p><strong id="storageNoticeTitle"></strong> <span id="storageNoticeText"></span></p>
+    </div>
     <!-- ============ MY GARDEN ============ -->
     <section class="view view--garden" id="view-garden" aria-labelledby="gardenTitle">
       <div class="garden">
@@ -66,21 +86,13 @@
             <div class="meter" role="progressbar" id="growMeter" aria-labelledby="growName" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0">
               <div class="meter__fill" id="growFill"></div>
             </div>
-            <p class="grow-card__count"><strong id="growHave">0</strong> / <span id="growNeed">10</span> drops</p>
+            <p class="grow-card__count"><strong id="growHave">0</strong> / <span id="growNeed">10</span> raindrops</p>
           </div>
         </div>
       </div>
 
       <aside class="focus card" id="focusCard" aria-labelledby="focusTitle">
 
-        <div class="access-notice" id="accessNotice" hidden>
-          <svg class="access-notice__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l9 16H3z" fill="#FFE36B" stroke="#8A6A00" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9v5" stroke="#5E4B00" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="16.8" r="1.1" fill="#5E4B00"/></svg>
-          <div class="access-notice__body">
-            <p class="access-notice__title" id="accessNoticeTitle">Site pausing isn’t set up yet</p>
-            <p class="access-notice__text" id="accessNoticeText"></p>
-            <button class="btn btn--secondary btn--sm" type="button" data-goto="settings" data-focus="grantBtn">Allow sites in Settings</button>
-          </div>
-        </div>
         <!-- idle -->
         <div class="focus__idle" id="focusIdle">
           <p class="eyebrow" id="greeting">Good morning</p>
@@ -89,20 +101,20 @@
           <fieldset class="durations">
             <legend class="sr-only">Focus length</legend>
             <label class="duration"><input type="radio" name="duration" value="10"><span class="duration__box"><span class="duration__min">10</span><span class="duration__unit">min</span><span class="duration__drops" data-drops="10"></span></span></label>
-            <label class="duration"><input type="radio" name="duration" value="20" checked><span class="duration__box"><span class="duration__min">20</span><span class="duration__unit">min</span><span class="duration__drops" data-drops="20"></span></span></label>
+            <label class="duration"><input type="radio" name="duration" value="20"><span class="duration__box"><span class="duration__min">20</span><span class="duration__unit">min</span><span class="duration__drops" data-drops="20"></span></span></label>
             <label class="duration"><input type="radio" name="duration" value="30"><span class="duration__box"><span class="duration__min">30</span><span class="duration__unit">min</span><span class="duration__drops" data-drops="30"></span></span></label>
             <label class="duration"><input type="radio" name="duration" value="60"><span class="duration__box"><span class="duration__min">60</span><span class="duration__unit">min</span><span class="duration__drops" data-drops="60"></span></span></label>
           </fieldset>
           <button class="btn btn--primary btn--xl" id="startBtn" type="button">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>
-            Start focus
+            <span id="startLabel">Start 20-min focus</span>
           </button>
           <p class="focus__hint" id="blockHint"></p>
         </div>
 
         <!-- running -->
         <div class="focus__run" id="focusRun" hidden>
-          <p class="eyebrow" id="runLabel">Focusing · 25 min</p>
+          <p class="eyebrow" id="runLabel">Focusing · 20 min</p>
           <div class="ring" id="ring">
             <svg viewBox="0 0 220 220" aria-hidden="true" focusable="false">
               <circle class="ring__track" cx="110" cy="110" r="96"/>
@@ -110,16 +122,23 @@
               <circle class="ring__mark" id="ringMark" cx="110" cy="110" r="96" pathLength="1000"/>
             </svg>
             <div class="ring__center">
-              <span class="ring__time" id="timer" role="timer" aria-live="off">25:00</span>
-              <span class="ring__sub" id="timerSub">remaining</span>
+              <span class="ring__time" id="timer" role="timer" aria-live="off">20:00</span>
+              <span class="ring__sub" id="timerSub">left</span>
             </div>
           </div>
+          <p class="mark-chip" id="markChip"></p>
+          <p class="paused-chip" id="pausedChip" hidden>Paused · <span id="pausedLeft">05:00</span></p>
           <ul class="run-facts">
-            <li><span class="run-facts__k">Reward waiting</span><span class="run-facts__v" id="runReward">+5 drops</span></li>
+            <li><span class="run-facts__k">Reward waiting</span><span class="run-facts__v" id="runReward">+4 raindrops</span></li>
             <li><span class="run-facts__k">Distractions</span><span class="run-facts__v" id="runDistractions">0</span></li>
           </ul>
-          <p class="focus__note" id="runNote">You can close this tab. The timer keeps running.</p>
-          <button class="btn btn--ghost" id="giveUpBtn" type="button">End session early</button>
+          <ul class="open-sites" id="openSites" aria-label="Sites open right now" hidden></ul>
+          <div class="run-actions">
+            <button class="btn btn--ghost btn--sm" id="pauseBtn" type="button">Pause 5 min</button>
+            <button class="btn btn--primary btn--sm" id="resumeBtn" type="button" hidden>Resume now</button>
+            <button class="btn btn--ghost btn--sm" id="giveUpBtn" type="button">End early</button>
+          </div>
+          <p class="focus__note"><span id="pauseNote">1 pause per session · Safe to close this tab. Your timer keeps going.</span> <button class="link-btn" type="button" data-goto="settings" data-focus="rulesCard">How it works</button></p>
         </div>
       </aside>
     </section>
@@ -130,7 +149,6 @@
         <div class="journey__head">
           <h1 id="journeyTitle" class="display">My Journey</h1>
           <p class="garden__sub">Every session counts, even the unfinished ones.</p>
-          <p class="journey__note" id="demoNote" hidden>Demo-mode sessions appear in the history but aren’t counted in the stats, chart or streak.</p>
         </div>
         <div class="stat-grid" id="statGrid"></div>
         <div class="journey__cols">
@@ -154,51 +172,70 @@
         <div class="settings__grid">
           <div class="card">
             <h2 class="card__title">Distracting sites</h2>
-            <p class="card__text"><strong>Step 1 ·</strong> During a focus session these sites open a gentle pause page instead. You can always continue, but each “continue anyway” evaporates one drop from that session’s reward.</p>
-            <label class="switch">
-              <input type="checkbox" id="blockingToggle" role="switch">
-              <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
-              <span class="switch__label">Gently pause distracting sites while focusing</span>
-            </label>
-            <form class="site-form" id="siteForm">
+            <p class="card__text">During a focus session, these sites show a gentle pause page instead. “Continue anyway” opens a site for 5 minutes and costs 1 raindrop each time.</p>
+            <form class="site-form" id="siteForm" novalidate>
               <label for="siteInput" class="site-form__label">Add a site</label>
               <div class="site-form__row">
                 <input id="siteInput" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="e.g. youtube.com" aria-describedby="siteError">
                 <button class="btn btn--primary" type="submit">Add</button>
               </div>
+              <p class="site-form__hint" id="siteHint">Chrome asks once for each new site. We’ll explain the question first.</p>
               <p class="site-form__error" id="siteError" role="alert"></p>
             </form>
             <ul class="sites" id="siteList" aria-label="Distracting sites"></ul>
             <div class="access" id="accessBox" tabindex="-1" aria-labelledby="accessHeading">
-              <p class="access__step" id="accessHeading">Step 2 · Allow Flow Tab on these sites</p>
+              <p class="access__step" id="accessHeading">Site pausing</p>
               <p class="access__text" id="accessText"></p>
-              <button class="btn btn--primary" id="grantBtn" type="button">Allow Flow Tab on these sites</button>
+              <button class="btn btn--primary" id="grantBtn" type="button">Set up site pausing</button>
+              <p class="access__sub" id="accessSub" hidden></p>
             </div>
+            <div class="denied" id="deniedBox" role="status" hidden>
+              <p class="denied__title" id="deniedTitle">Site pausing is off. Your garden still grows.</p>
+              <p class="denied__text" id="deniedText">Sites without permission open normally during focus. You can allow them anytime.</p>
+              <div class="btn-row">
+                <button class="btn btn--secondary btn--sm" id="retryBtn" type="button">Try again</button>
+                <button class="btn btn--secondary btn--sm" id="fewerBtn" type="button">Choose fewer sites</button>
+              </div>
+            </div>
+            <p class="card__note card__note--error" id="skippedNote" role="status" hidden></p>
           </div>
           <div class="card">
-            <h2 class="card__title">Demo mode</h2>
-            <p class="card__text">Fast-forwards the timer so 1 focus minute takes 1 second. Handy for recording a video or trying the full loop quickly. Can’t be changed during a session.</p>
-            <label class="switch">
-              <input type="checkbox" id="demoToggle" role="switch">
-              <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
-              <span class="switch__label">Demo mode (1 min = 1 s)</span>
-            </label>
-            <h3 class="card__subtitle">Demo data</h3>
+            <h2 class="card__title">Your data</h2>
+            <h3 class="card__subtitle">Notifications</h3>
+            <p class="card__text" id="notifyText">Optional. A heads-up when a session ends while you’re in another tab.</p>
             <div class="btn-row">
-              <button class="btn btn--secondary" id="seedBtn" type="button">Load sample garden</button>
-              <button class="btn btn--danger" id="resetBtn" type="button">Reset all data</button>
+              <button class="btn btn--secondary" id="notifyToggle" type="button">Turn on notifications</button>
             </div>
+            <h3 class="card__subtitle">Saved on this computer</h3>
+
+            <p class="card__text">Everything lives in Chrome on this computer (extension storage). No server, no account, no analytics. <span data-app-name>QFlou</span> keeps your site list, settings, garden and session results, never your browsing history.</p>
+            <p class="card__text" id="storageMode"></p>
+            <div class="btn-row">
+              <button class="btn btn--danger" id="resetBtn" type="button">Delete all data</button>
+            </div>
+            <h3 class="card__subtitle">Export and import</h3>
+            <p class="card__text">Save your garden, raindrops, journey and site list as a .json file on this computer, or bring one back. Nothing is uploaded; the file goes only where you put it.</p>
+            <div class="btn-row">
+              <button class="btn btn--secondary" id="exportBtn" type="button">Export data</button>
+              <button class="btn btn--secondary" id="importBtn" type="button">Import data</button>
+              <input type="file" id="importFile" accept=".json,application/json" hidden>
+            </div>
+            <div class="btn-row" id="restoreRow" hidden>
+              <button class="btn btn--secondary" id="restoreBtn" type="button">Restore previous data</button>
+            </div>
+            <p class="card__note" id="restoreNote" hidden></p>
+            <p class="card__note card__note--error" id="importError" role="alert" hidden></p>
             <p class="card__note" id="dataLockNote" hidden>Available when no focus session is running.</p>
-            <h3 class="card__subtitle">Your data</h3>
-            <p class="card__text">Everything lives in this browser only (<code>chrome.storage.local</code>). Flow Tab has no server, no account, no analytics and makes no network requests.</p>
           </div>
-          <div class="card rules">
+          <div class="card rules" id="rulesCard" tabindex="-1">
             <h2 class="card__title">How sessions are counted</h2>
             <ul class="rules__list">
-              <li><span class="badge badge--completed">Completed</span> Timer reached zero. Full reward, minus 1 drop per “continue anyway” (always at least 1). A wilted tree recovers.</li>
-              <li><span class="badge badge--partial">Partial</span> Ended early after at least 2/3 of the time. Half the reward. Not counted for streaks.</li>
-              <li><span class="badge badge--incomplete">Not completed</span> Ended before 2/3. No drops from this session and your growing tree wilts a little. Drops you already have and planted trees are never taken away.</li>
-              <li>Closing the tab doesn’t end a session. Only “End session early” does. The 2/3 rule is this demo’s proposal for “what counts as not completed”.</li>
+              <li><span class="badge badge--completed">Completed</span> <span>Timer reached zero. Full reward, minus 1 raindrop per “continue anyway” (always at least 1). A wilted tree recovers.</span></li>
+              <li><span class="badge badge--partial">Partial</span> <span>Ended early after at least <span data-partial-label>2/3</span> of the focus time. Half the reward, minus 1 raindrop per “continue anyway” (this can reach 0). No wilting. Not counted for streaks.</span></li>
+              <li><span class="badge badge--incomplete">Not completed</span> <span>Ended before <span data-partial-label>2/3</span>. No raindrops from this session and your growing tree wilts a little (a seed at 0%, with no raindrops yet, doesn’t). Raindrops you already have and planted trees are never taken away.</span></li>
+              <li><span><strong>Continue anyway</strong> opens only that site for 5 minutes, then the pause screen returns. Each press costs 1 raindrop, never more. A completed session always earns at least 1 raindrop. An early stop after <span data-partial-label>2/3</span> can earn 0 if “Continue anyway” used it all up.</span></li>
+              <li><span><strong>Pause timer · 5 min</strong>: once per session. Pausing stops the clock: paused time doesn’t count toward the session or the <span data-partial-label>2/3</span> mark, and it resumes by itself. Your sites stay paused meanwhile.</span></li>
+              <li>Closing the tab or the browser doesn’t end a session. Only “End early” does. Come back after the end time and it counts as completed.</li>
             </ul>
           </div>
         </div>
@@ -213,6 +250,13 @@
     <h2 class="dialog__title" id="resultTitle"></h2>
     <p class="dialog__text" id="resultText"></p>
     <ul class="dialog__facts" id="resultFacts"></ul>
+    <div class="notify-ask" id="notifyAsk" hidden>
+      <p class="notify-ask__text">Want a heads-up when a session ends while you’re in another tab?</p>
+      <div class="btn-row">
+        <button class="btn btn--secondary btn--sm" id="notifyYes" type="button">Turn on</button>
+        <button class="btn btn--ghost btn--sm" id="notifyNo" type="button">No thanks</button>
+      </div>
+    </div>
     <div class="dialog__actions">
       <button class="btn btn--primary" id="resultOk" type="button">Back to my garden</button>
     </div>
@@ -223,23 +267,70 @@
     <h2 class="dialog__title" id="giveUpTitle">Wanna quit?</h2>
     <p class="dialog__text" id="giveUpText"></p>
     <div class="dialog__actions">
-      <button class="btn btn--primary" id="keepGoing" type="button">I don’t want to quit anymore</button>
+      <button class="btn btn--primary" id="keepGoing" data-close-dialog type="button">I don’t want to quit anymore</button>
       <button class="btn btn--ghost" id="confirmGiveUp" type="button">Quit now</button>
+    </div>
+  </dialog>
+
+
+  <!-- P0-4 / UX-03: explain Chrome's question before asking it -->
+  <dialog class="dialog perm" id="permDialog" aria-labelledby="permTitle" aria-describedby="permLead">
+    <p class="eyebrow">Before Chrome asks</p>
+    <h2 class="dialog__title" id="permTitle">Let <span data-app-name>QFlou</span> pause these 6 sites</h2>
+    <p class="perm__names" id="permNames"></p>
+    <p class="perm__lead" id="permLead">Next, Chrome will ask to let <span data-app-name>QFlou</span> “read and change your data” on these sites. That’s Chrome’s standard wording for any extension that can redirect a site. If you allowed a site before, Chrome may remember and skip the question.</p>
+    <fieldset class="perm__sites" id="permSitesBox" hidden>
+      <legend>Ask for these sites</legend>
+      <div class="perm__list" id="permSites"></div>
+    </fieldset>
+    <ul class="perm__facts">
+      <li class="perm__fact perm__fact--yes"><span class="perm__icon" aria-hidden="true">✓</span><span>Shows a pause page instead of the site, only during a focus session</span></li>
+      <li class="perm__fact perm__fact--yes perm__fact--lock"><span class="perm__icon" aria-hidden="true">🔒</span><span id="permFactPrivate">Never reads, records or sends what you do on these sites</span></li>
+      <li class="perm__fact perm__fact--yes"><span class="perm__icon" aria-hidden="true">✓</span><span>Everything stays on this computer. No account, no server</span></li>
+    </ul>
+    <p class="perm__tip">Click “Allow” with your mouse. Pressing Enter chooses “Deny”.</p>
+    <div class="dialog__actions">
+      <button class="btn btn--primary" id="permGo" type="button">Continue to Chrome’s question</button>
+      <button class="link-btn perm__skip" id="permSkip" type="button">Not now</button>
     </div>
   </dialog>
 
   <!-- Reset confirmation -->
   <dialog class="dialog dialog--small" id="resetDialog" aria-labelledby="resetTitle">
-    <h2 class="dialog__title" id="resetTitle">Reset all data?</h2>
-    <p class="dialog__text">This removes your garden, drops and journey from this browser. Your site list, the pausing switch and demo mode are kept.</p>
+    <h2 class="dialog__title" id="resetTitle">Delete all data?</h2>
+    <p class="dialog__text" id="resetText">This permanently removes your garden, raindrops, journey, settings and import backup from this browser, and gives back every site permission and the notifications permission to Chrome. It can’t be undone.</p>
     <div class="dialog__actions">
-      <button class="btn btn--secondary" id="cancelReset" type="button">Cancel</button>
-      <button class="btn btn--danger" id="confirmReset" type="button">Reset</button>
+      <button class="btn btn--secondary" id="cancelReset" data-close-dialog type="button">Cancel</button>
+      <button class="btn btn--danger" id="confirmReset" type="button">Delete everything</button>
+    </div>
+  </dialog>
+
+  <!-- 0.3.3: import preview -->
+  <dialog class="dialog dialog--small" id="importDialog" aria-labelledby="importTitle" aria-describedby="importSummary">
+    <h2 class="dialog__title" id="importTitle">Replace your data with this file?</h2>
+    <p class="dialog__text" id="importSummary"></p>
+    <ul class="dialog__facts" id="importFacts"></ul>
+    <p class="dialog__text">Your current data is saved first, as a backup in this browser (extension storage key <code>flowtab-backup</code>), so it isn’t lost. Site permissions aren’t part of the file: Chrome may ask again for imported sites.</p>
+    <div class="dialog__actions">
+      <button class="btn btn--secondary" id="cancelImport" data-close-dialog type="button">Cancel</button>
+      <button class="btn btn--primary" id="confirmImport" type="button">Replace</button>
+    </div>
+  </dialog>
+
+  <!-- 0.3.3 (Q33-004): restore the data saved before the last import or restore -->
+  <dialog class="dialog dialog--small" id="restoreDialog" aria-labelledby="restoreTitle" aria-describedby="restoreSummary">
+    <h2 class="dialog__title" id="restoreTitle">Restore your previous data?</h2>
+    <p class="dialog__text" id="restoreSummary"></p>
+    <ul class="dialog__facts" id="restoreFacts"></ul>
+    <p class="dialog__text">What you have now becomes the backup, so you can switch back the same way. Sites that aren’t in the restored list give their permission back to Chrome; restored sites without permission open normally until you allow them.</p>
+    <div class="dialog__actions">
+      <button class="btn btn--secondary" id="cancelRestore" data-close-dialog type="button">Cancel</button>
+      <button class="btn btn--primary" id="confirmRestore" type="button">Restore</button>
     </div>
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <p class="sr-only" id="timerStatus" role="status" aria-live="polite"></p>
-  <script type="module" src="js/newtab.js"></script>
+  <noscript><p class="noscript">QFlou needs JavaScript to run. Nothing is sent anywhere; everything stays in this browser.</p></noscript>
 </body>
 </html>

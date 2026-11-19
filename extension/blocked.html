@@ -2,13 +2,25 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Paused for focus · Flow Tab</title>
+  <title>Paused for focus · QFlou</title>
   <link rel="icon" href="icons/icon32.png">
   <link rel="stylesheet" href="css/base.css">
-  <link rel="stylesheet" href="css/blocked.css">
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/ext.css">
+  <script defer src="js/shared.js"></script>
+  <script defer src="js/engine.js"></script>
+  <script defer src="js/blocked.js"></script>
 </head>
-<body>
+<body class="blocked-page">
+  <div class="sky" aria-hidden="true">
+    <div class="sun"></div>
+    <div class="cloud cloud--1"></div>
+    <div class="cloud cloud--2"></div>
+    <div class="cloud cloud--3"></div>
+  </div>
   <main class="pause card" id="pause" aria-labelledby="pauseTitle" hidden>
     <div class="pause__art" aria-hidden="true">
       <svg class="pause__drop" id="drop" viewBox="0 0 120 140" focusable="false">
@@ -20,16 +32,19 @@
       </svg>
       <div class="steam" id="steam"><i></i><i></i><i></i></div>
     </div>
-    <p class="eyebrow">Focus session in progress</p>
+    <p class="eyebrow" id="pauseEyebrow">Focus session in progress</p>
     <h1 class="pause__title display" id="pauseTitle">Your garden is waiting.</h1>
+    <p class="pause__again" id="again" hidden></p>
     <p class="pause__text"><strong id="site">this site</strong> is on your distraction list. <span id="left"></span></p>
     <div class="pause__actions">
       <button class="btn btn--primary btn--xl" id="back" type="button">Back to focus</button>
-      <button class="btn btn--ghost" id="continue" type="button">Continue anyway</button>
+      <button class="btn btn--ghost" id="continue" type="button"><span id="continueText">Continue anyway · 5 min · −1</span> <svg class="btn__drop" id="continueDrop" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.5C9.5 6.6 5.5 10.2 5.5 14.6a6.5 6.5 0 0 0 13 0C18.5 10.2 14.5 6.6 12 2.5Z" fill="#4C9BE0"/></svg></button>
+      <button class="btn btn--primary btn--xl" id="openSite" type="button" hidden>Open this site</button>
     </div>
-    <p class="pause__note" id="note">This is a gentle pause, not a wall. Continuing counts as a distraction and evaporates 1 drop from this session’s reward. The site stays open for the rest of this session.</p>
+    <p class="pause__close" id="closeAt" hidden></p>
+    <p class="pause__note" id="note">A gentle pause, not a wall. Each “Continue anyway” opens this site for 5 minutes and costs 1 raindrop.</p>
     <p class="sr-only" role="status" id="status"></p>
   </main>
-  <script type="module" src="js/blocked.js"></script>
+  <noscript><p class="noscript">QFlou needs JavaScript to run. Nothing is sent anywhere; everything stays in this browser.</p></noscript>
 </body>
 </html>

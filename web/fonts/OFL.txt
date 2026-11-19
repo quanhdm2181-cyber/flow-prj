@@ -1,4 +1,4 @@
-Fonts bundled with Flow Tab (subset to Latin, converted to WOFF2):
+Fonts bundled with QFlou (subset to Latin, converted to WOFF2):
 
 - Fredoka (Fredoka-Variable.woff2)
   Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One)

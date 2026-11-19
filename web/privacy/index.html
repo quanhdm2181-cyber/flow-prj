@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Same policy as the site's _headers / index.html: no inline style, no scripts. Its stylesheet sits next to it. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>QFlou: Privacy Policy</title>
+<link rel="icon" href="../icons/icon32.png">
+<link rel="stylesheet" href="privacy.css">
+</head>
+<body>
+<main>
+<div class="card">
+  <h1>QFlou: Privacy Policy</h1>
+  <p class="meta">Chrome extension by Minh Quan · Applies to version 0.3.4 and later (called Flow Tab up to 0.3.3) · Last updated: 19 November 2026</p>
+
+  <p class="summary"><strong>In short:</strong> QFlou keeps everything on your own computer. It has no server and no account. It uses no analytics, ads or tracking, and it does not collect, sell or share any personal data.</p>
+
+  <h2>What QFlou is</h2>
+  <p>QFlou is a Chrome extension that replaces your New Tab page with a focus timer and a garden that grows when you finish focus sessions. While a session is running, it shows a gentle pause page instead of the distracting websites you chose.</p>
+
+  <h2>Data QFlou stores, and where</h2>
+  <p>All data is stored locally in your browser using Chrome's extension storage (<code>chrome.storage.local</code>) on your computer. It is never sent to the developer or anyone else.</p>
+  <table>
+    <tr><th>Your site list</th><td>The domain names you add, such as <code>youtube.com</code>. No full web addresses.</td></tr>
+    <tr><th>Settings</th><td>Your chosen session length and a few on/off choices.</td></tr>
+    <tr><th>Garden and session results</th><td>Trees, raindrops, and past sessions: length, start and end time, focused minutes, result, raindrops earned, how many times “Continue anyway” was used, and whether Pause was used.</td></tr>
+    <tr><th>The session that is running</th><td>Its start and end time, the pause, and each open “Continue anyway” window, saved only as a domain name and an end time (for example <code>youtube.com</code> until 22:15).</td></tr>
+    <tr><th>Backup before an import</th><td>Only if you use “Import data”: your previous data, kept in Chrome on your computer under the name <code>flowtab-backup</code> until your next import or until you delete all data. “Restore previous data” swaps it with your current data, so a restore can be undone.</td></tr>
+    <tr><th>Temporary working notes</th><td>Kept in memory only (<code>chrome.storage.session</code>) and cleared when Chrome closes: which 5-minute “Continue anyway” windows are open, the last session a notification was shown for, the last window that got its 30-second heads-up, and (only if Chrome refuses a pause rule) which listed sites could not be paused.</td></tr>
+  </table>
+
+  <h2>Exporting and importing your data</h2>
+  <p>In Settings, “Export data” saves your site list, settings, garden and session results as a file on your computer (a normal download; nothing is uploaded). “Import data” reads such a file on your computer, checks it, shows what is in it, and replaces your data only if you confirm. Your previous data is saved first as a local backup (<code>flowtab-backup</code>), which “Restore previous data” can bring back. After an import or a restore, sites that are no longer on your list give their permission back to Chrome. The file never passes through any server; where you keep or share it is up to you.</p>
+
+  <h2>How QFlou touches your tabs</h2>
+  <ul>
+    <li><strong>The address you tried to open</strong> is passed to the pause page in that page's own address (the part after <code>#</code>). That way “Continue anyway” can take you back to it. It is never saved or sent anywhere.</li>
+    <li><strong>When a 5-minute “Continue anyway” window ends</strong>, QFlou looks for tabs that are still on that one site and sends them back to the pause page. It can only find tabs on sites you allowed, because it has no general access to your tabs. Nothing about those tabs is stored.</li>
+    <li>Tabs that were already open on a listed site before a session started are not touched.</li>
+  </ul>
+
+  <h2>What QFlou never collects</h2>
+  <ul>
+    <li>Browsing history, the addresses or titles of pages you visit, or page content.</li>
+    <li>Anything you type on websites, passwords, cookies or form data.</li>
+    <li>Names, email addresses, identifiers, location, usage analytics or crash reports.</li>
+  </ul>
+  <p>QFlou makes no network requests and loads no remote code. Its security policy blocks network connections from its own pages.</p>
+
+  <h2>Permissions and why they are needed</h2>
+  <table>
+    <tr><th>Storage</th><td>To save the data listed above on your computer.</td></tr>
+    <tr><th>Alarms</th><td>To end a focus session, a pause, or a 5-minute “Continue anyway” window on time.</td></tr>
+    <tr><th>Declarative Net Request (with host access)</th><td>To show QFlou's pause page instead of a site on your list, only during a focus session, and only on sites you allowed.</td></tr>
+    <tr><th>Site access (optional, per site)</th><td>Nothing is granted at install. QFlou asks for access to each site on your list, one by one, with an explanation first. Chrome calls this “read and change your data” on that site; QFlou only uses it to show its pause page there. Removing a site, or using “Delete all data”, gives the access back.</td></tr>
+    <tr><th>Notifications (optional)</th><td>Off unless you turn it on: one notification when a focus session ends while you are in another tab, and one heads-up about 30 seconds before a 5-minute “Continue anyway” window ends.</td></tr>
+    <tr><th>Pause page made loadable for redirects</th><td>The extension's pause page is declared “web accessible” so Chrome can show it in place of a paused site. This does not give QFlou access to read or change any page, and websites cannot use it to detect QFlou.</td></tr>
+  </table>
+
+  <h2>How long data is kept</h2>
+  <ul>
+    <li>Your site list, settings, garden and session results (and, after an import, the backup of your previous data) stay in Chrome on your computer until you delete them (Settings → Delete all data) or uninstall QFlou. There is no copy anywhere else, so there is nothing for the developer to keep or delete.</li>
+    <li>Session history keeps your latest 300 sessions. Older entries are removed automatically.</li>
+    <li>The temporary working notes are cleared when Chrome closes.</li>
+    <li>Pausing rules exist only while a focus session runs, and are removed when it ends.</li>
+  </ul>
+
+  <h2>Sharing and selling</h2>
+  <p>QFlou does not sell, rent, transfer or share any user data with anyone. Data is not used for advertising, for creditworthiness or lending, or for any purpose other than the extension's single purpose described above.</p>
+
+  <h2>Deleting your data</h2>
+  <ul>
+    <li><strong>Settings → Delete all data</strong> erases everything QFlou stored and gives back every site permission and the notifications permission.</li>
+    <li>Removing a site from your list gives its site access back.</li>
+    <li>Uninstalling the extension deletes all of its data.</li>
+    <li>Chrome may remember a permission you granted before. To make Chrome forget it, uninstall the extension, or open <code>chrome://extensions</code> → QFlou → Details → Site access.</li>
+  </ul>
+
+  <h2>Children</h2>
+  <p>QFlou does not knowingly collect any information from anyone, including children.</p>
+
+  <h2>Changes to this policy</h2>
+  <p>If this policy changes, the new version will be posted on this page with a new “Last updated” date.</p>
+
+  <h2>Contact</h2>
+  <p>Questions or requests about this policy or your data: Minh Quan, <a href="mailto:quan.hdm2181@gmail.com">quan.hdm2181@gmail.com</a>.</p>
+</div>
+<footer>QFlou · Minh Quan</footer>
+</main>
+</body>
+</html>

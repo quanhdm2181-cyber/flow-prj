@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var FT = (window.FT = window.FT || {});
-  // Shared constants and pure helpers for Flow Tab (web). Classic script: no ES modules, so it also works from file://.
+  // Shared constants and pure helpers for QFlou (web). Classic script: no ES modules, so it also works from file://.
   const STORAGE_KEY = 'flowtab-web';
   const DURATIONS = [10, 20, 30, 60]; // as in the Flow case study's "Focus duration" screen
   // This demo's own proposal for "what is not completed": ending early after 2/3 of the time keeps a partial reward.

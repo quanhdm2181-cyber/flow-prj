@@ -17,8 +17,8 @@ body { overflow-x: hidden; background: radial-gradient(120% 80% at 50% 0%, #FBFD
 .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--green-deep); border-radius: 12px; min-height: 44px; }
 .brand__mark { width: 38px; height: 38px; transition: transform .4s var(--ease-spring); }
 .brand:hover .brand__mark { transform: rotate(-12deg) scale(1.06); }
-.brand__name { font-family: var(--font-heading); font-weight: 400; font-size: 28px; letter-spacing: .01em; }
-.brand__tab { color: var(--green-strong); margin-left: 6px; }
+.brand__name { font-family: var(--font-heading); font-weight: 400; font-size: 28px; letter-spacing: .01em; color: var(--ink); } /* Q34-005: "Flou" in ink #2C3124, same as the promo tile */
+.brand__q { color: var(--green-strong); } /* QFlou wordmark: the Q in brand green (typographic) */
 .tabs { display: flex; gap: 4px; padding: 5px; background: rgba(255, 255, 255, .75); border-radius: 999px; box-shadow: var(--shadow); backdrop-filter: blur(6px); }
 .tab { min-height: 44px; padding: 8px 20px; border-radius: 999px; border: 0; background: transparent; cursor: pointer; font-weight: 500; color: var(--muted); transition: background-color .2s, color .2s; }
 .tab:hover { color: var(--ink); background: var(--lime-soft); }
@@ -379,3 +379,7 @@ main { position: relative; z-index: 1; padding: 0 36px 40px; }
 @media (max-width: 720px) { .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* FTW2-003: toasts stay inside the viewport and wrap long domains. */
 .toast { max-width: min(560px, calc(100vw - 32px)); width: max-content; box-sizing: border-box; overflow-wrap: anywhere; text-align: center; }
+
+/* Footer: link to the privacy policy (privacy/index.html, relative so it also works from file://) */
+.site-footer { text-align: center; padding: 8px 16px 32px; font-size: 13px; color: var(--muted); position: relative; }
+.site-footer a { color: var(--green-strong); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; display: inline-block; min-height: 44px; padding: 12px 6px; line-height: 20px; }

@@ -1,6 +1,8 @@
-# Flow Tab (bản website tĩnh) 🌱
+# QFlou (bản website tĩnh) 🌱
 
-**Flow Tab web** là phiên bản website tĩnh của extension demo Flow Tab, dựa trên app focus **Flow** của Minh Quân. Mở thẳng trong trình duyệt là dùng được, không cần cài extension.
+> **Đổi tên (19/11/2026):** app trước đây tên **Flow Tab**, nay là **QFlou**. Chỉ đổi tên hiển thị; key `localStorage` (`flowtab-web`, `flowtab-web-sample`) giữ nguyên để không mất dữ liệu, và tên thư mục của website cũng giữ nguyên.
+
+**QFlou web** là phiên bản website tĩnh của extension demo QFlou, dựa trên app focus **Flow** của Minh Quân. Mở thẳng trong trình duyệt là dùng được, không cần cài extension.
 
 Ý tưởng chính: khu vườn sống. Mỗi phiên focus hoàn thành cho bạn **raindrops** (giọt mưa, đúng tên gọi trong case study). Gom đủ raindrops thì cây đang lớn nở hoa và được trồng vào vườn.
 
@@ -8,9 +10,9 @@
 
 ## Cách mở
 
-**Cách 1: bấm đúp vào file.** Bấm đúp `index.html`, hoặc kéo file vào cửa sổ trình duyệt. Địa chỉ sẽ có dạng `file:///…/flow-tab-web/index.html`. Mọi tính năng đều chạy, vì code là script thường (không dùng ES module) và không tải JSON bằng `fetch()`.
+**Cách 1: bấm đúp vào file.** Bấm đúp `index.html`, hoặc kéo file vào cửa sổ trình duyệt. Địa chỉ sẽ có dạng `file:///…/index.html` (đường dẫn tới thư mục website trên máy bạn; trong repo GitHub là `web/`). Mọi tính năng đều chạy, vì code là script thường (không dùng ES module) và không tải JSON bằng `fetch()`.
 
-**Cách 2: chạy server local (khuyên dùng nếu bạn muốn dữ liệu được tách riêng, xem mục Quyền riêng tư).** Mở terminal trong thư mục `flow-tab-web/` rồi chạy:
+**Cách 2: chạy server local (khuyên dùng nếu bạn muốn dữ liệu được tách riêng, xem mục Quyền riêng tư).** Mở terminal trong thư mục website (thư mục chứa `index.html`; trong repo GitHub là `web/`) rồi chạy:
 
 ```bash
 python3 -m http.server 8000
@@ -101,7 +103,7 @@ Hai cách mở lưu dữ liệu **riêng** với nhau, vì `file://` và `http:/
 
   JSON hỏng thì app bắt đầu lại và hiện thông báo. Nếu vẫn có lỗi lúc vẽ giao diện, app hiện thông báo "dữ liệu hỏng" thay vì để trang dở dang.
 - **Khi không dùng được storage** (cửa sổ ẩn danh chặn storage, cài đặt quyền riêng tư nghiêm ngặt, hoặc hết dung lượng): app chạy trong bộ nhớ và hiện thông báo vàng "Not saving…". Dữ liệu sẽ mất khi đóng hoặc reload trang.
-- **Mở bằng `file://` thì không tách riêng được.** Trên Chrome, mọi file HTML mở bằng `file://` dùng chung một vùng `localStorage`, nên một file HTML khác mà bạn tải về rồi mở cũng có thể đọc, sửa hoặc xoá dữ liệu Flow Tab (danh sách trang và giờ focus). Dữ liệu này không nhạy cảm, nhưng nếu muốn tách biệt, hãy mở qua `http://localhost` (cách 2) thay vì bấm đúp file.
+- **Mở bằng `file://` thì không tách riêng được.** Trên Chrome, mọi file HTML mở bằng `file://` dùng chung một vùng `localStorage`, nên một file HTML khác mà bạn tải về rồi mở cũng có thể đọc, sửa hoặc xoá dữ liệu QFlou (danh sách trang và giờ focus). Dữ liệu này không nhạy cảm, nhưng nếu muốn tách biệt, hãy mở qua `http://localhost` (cách 2) thay vì bấm đúp file.
 - **CSP chặt** qua thẻ `<meta http-equiv="Content-Security-Policy">` trong `index.html`:
   ```
   default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self';
@@ -150,6 +152,7 @@ js/engine.js       Lưu trữ (key thật, key vườn mẫu, dự phòng trong 
 js/app.js          Giao diện
 fonts/             Font WOFF2 và OFL.txt
 icons/icon32.png   Favicon
+privacy/           Chính sách quyền riêng tư của extension (index.html + privacy.css), link "Privacy" ở cuối trang
 _headers           Mẫu HTTP header bảo mật khi deploy
 CHANGELOG-VONG-2.md  Thay đổi vòng 2 (Continue 5 phút, Pause 5 min)
 screenshots/       Ảnh chụp ở 1440 và 390px (không có trong zip)

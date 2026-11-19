@@ -1,4 +1,4 @@
-/* Flow Tab: shared tokens and components. Palette from the Flow case study
+/* QFlou: shared tokens and components. Palette from the Flow case study
    (#7EAE1C, #A2ABF0, #DAE48D, #7F50E8, #FFF096, #5A5A5A) with darker text-safe variants. */
 @font-face { font-family: 'Darumadrop One'; src: url('../fonts/DarumadropOne-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
 @font-face { font-family: 'Fredoka'; src: url('../fonts/Fredoka-Variable.woff2') format('woff2'); font-weight: 300 700; font-display: swap; }
@@ -13,14 +13,17 @@
   --lime: #DAE48D;
   --lime-soft: #EEF4CF;
   --bg: #F3F7E1;
-  --lavender: #A2ABF0;
   --lavender-soft: #E7E9FC;
-  --purple: #6A3FD6;         /* text-safe purple */
-  --purple-brand: #7F50E8;
-  --sun: #FFF096;
   --ink: #2C3124;
   --muted: #5A5E52;
   --line: #E1E7C8;
+  --purple-ink: #4B2DA6;     /* purple text on lavender */
+  --purple-deep: #3A2580;
+  --blue-ink: #22609B;
+  --amber-bg: #FFF6DA;
+  --amber-line: #F0D96A;
+  --amber-ink: #4A3B00;
+  --field: #FBFCF5;          /* chips and inputs */
   --white: #FFFFFF;
   --danger: #B3261E;
   --focus: #6A3FD6;
@@ -106,7 +109,7 @@ code { font-size: .92em; background: var(--lime-soft); padding: 1px 6px; border-
 .badge::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .badge--completed { background: #E3F0C4; color: #3B6309; }
 .badge--partial { background: #FFF4B8; color: #6B5300; }
-.badge--incomplete { background: var(--lavender-soft); color: #4B2DA6; }
+.badge--incomplete { background: var(--lavender-soft); color: var(--purple-ink); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }

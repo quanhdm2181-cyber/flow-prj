@@ -1,6 +1,8 @@
 # Flow Tab web: thay đổi vòng 2
 
-Ngày 13/11/2026. Phạm vi: **chỉ website tĩnh** `flow-tab-web/`. Website chạy hoàn toàn độc lập, không phụ thuộc extension. Chưa deploy.
+> Ghi chú 19/11/2026: app đã đổi tên thành **QFlou**. Nhật ký vòng 2 dưới đây giữ nguyên như lúc viết nên vẫn ghi "Flow Tab".
+
+Ngày 13/11/2026. Phạm vi: **chỉ website tĩnh** (thư mục website; trong repo GitHub là `web/`). Website chạy hoàn toàn độc lập, không phụ thuộc extension. Chưa deploy.
 
 ## Các mục P0
 
@@ -60,7 +62,7 @@ Không backend, không có request ra ngoài, CSP chặt (`script-src 'self'`, `
 
 ## Vá sau QC vòng 2 (13/11/2026)
 
-Sửa FTW2-001 đến FTW2-006 và phần còn lại của FTW-004. Chi tiết và cách kiểm tra: `/workspace/flow-tab-web-qa/FIXES-VONG-2.md`.
+Sửa FTW2-001 đến FTW2-006 và phần còn lại của FTW-004. Chi tiết và cách kiểm tra nằm trong ghi chú sửa lỗi vòng 2 (để cùng báo cáo QA, không có trong gói này).
 
 - Focus bàn phím không còn rơi về đầu trang sau Resume now hoặc khi pause tự hết. "Pause used" dùng `aria-disabled`.
 - My Journey ở 320px không còn tràn ngang. Toast có tên miền dài thì xuống dòng và nằm gọn trong màn hình.

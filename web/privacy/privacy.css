@@ -1,0 +1,17 @@
+/* QFlou privacy policy page styles (same as the standalone privacy-policy page, 0.3.4) */
+  :root { --ink: #24301C; --muted: #55604A; --green: #3F6D12; --line: #DCE6C8; --bg: #F7FAEF; --card: #FFFFFF; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 20px 64px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 28px 28px 20px; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 6px; color: var(--green); }
+  h2 { font-size: 20px; margin: 30px 0 8px; }
+  p, li { color: var(--ink); }
+  .meta { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+  .summary { background: #EEF5DF; border-radius: 12px; padding: 14px 18px; margin: 0 0 8px; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 15px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-top: 1px solid var(--line); }
+  th { width: 34%; font-weight: 600; }
+  code { font: 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: #F1F4EA; padding: 1px 5px; border-radius: 5px; }
+  footer { color: var(--muted); font-size: 14px; margin-top: 24px; text-align: center; }
+  a { color: var(--green); }

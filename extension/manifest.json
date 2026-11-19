@@ -1,26 +1,34 @@
 {
   "manifest_version": 3,
-  "name": "Flow Tab",
-  "short_name": "Flow Tab",
-  "version": "0.2.0",
-  "description": "Your New Tab becomes a living garden. Focus to earn water drops, grow trees, and gently pause distracting sites. Local only.",
+  "name": "QFlou: Focus Garden & Site Blocker",
+  "short_name": "QFlou",
+  "version": "0.3.4",
+  "description": "Your New Tab becomes a living garden. Focus to earn raindrops, grow trees, and gently pause the sites you choose. Local only.",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
+  "action": {
+    "default_title": "QFlou: open your garden",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
   "chrome_url_overrides": {
     "newtab": "newtab.html"
   },
   "background": {
-    "service_worker": "sw.js",
-    "type": "module"
+    "service_worker": "sw.js"
   },
   "permissions": [
     "storage",
     "alarms",
-    "declarativeNetRequest",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "optional_permissions": [
     "notifications"
   ],
   "optional_host_permissions": [
@@ -38,7 +46,7 @@
     }
   ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'"
+    "extension_pages": "default-src 'self'; script-src 'self'; object-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
   },
   "minimum_chrome_version": "116"
 }

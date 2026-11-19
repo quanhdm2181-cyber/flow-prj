@@ -1,4 +1,4 @@
-// Flow Tab (web): storage + session engine. Replaces the extension's service worker.
+// QFlou (web): storage + session engine. Replaces the extension's service worker.
 // Data lives in localStorage only. If storage is unavailable (private mode, blocked storage, quota)
 // the app keeps running in memory and tells the user. No network, no cookies.
 (function () {
@@ -283,7 +283,7 @@
       removeRaw(SAMPLE_KEY);
       return load();
     },
-    /** Delete everything Flow Tab stored in this browser (real and sample). Nothing is written back afterwards. */
+    /** Delete everything QFlou stored in this browser (real and sample). Nothing is written back afterwards. */
     deleteAll: function () {
       var st = load();
       if (st.session) throw new Error(BUSY);

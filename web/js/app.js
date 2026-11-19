@@ -1,4 +1,4 @@
-// Flow Tab (web): UI. Classic deferred script (works from file:// and http). No network, no inline code.
+// QFlou (web): UI. Classic deferred script (works from file:// and http). No network, no inline code.
 (function () {
   'use strict';
   var FT = window.FT;
@@ -116,15 +116,15 @@
       box.hidden = false;
       $('#storageNoticeTitle').textContent = 'Not saving: browser storage is unavailable.';
       $('#storageNoticeText').textContent = st.reason === 'write-failed'
-        ? 'Saving failed (storage full or blocked), so Flow Tab now keeps your garden in memory only. It will reset when you close or reload this page.'
-        : 'This browser blocks local storage (for example a private window or strict privacy settings), so Flow Tab runs in memory only. Everything resets when you close or reload this page.';
+        ? 'Saving failed (storage full or blocked), so QFlou now keeps your garden in memory only. It will reset when you close or reload this page.'
+        : 'This browser blocks local storage (for example a private window or strict privacy settings), so QFlou runs in memory only. Everything resets when you close or reload this page.';
     } else if (renderFailed) {
       box.hidden = false;
-      $('#storageNoticeTitle').textContent = 'Some saved data looks damaged, so parts of Flow Tab couldn’t be shown.';
+      $('#storageNoticeTitle').textContent = 'Some saved data looks damaged, so parts of QFlou couldn’t be shown.';
       $('#storageNoticeText').textContent = 'Settings → Delete all data starts fresh. Nothing was sent anywhere.';
     } else if (st.corrupt) {
       box.hidden = false;
-      $('#storageNoticeTitle').textContent = 'Saved data couldn’t be read, so Flow Tab started fresh.';
+      $('#storageNoticeTitle').textContent = 'Saved data couldn’t be read, so QFlou started fresh.';
       $('#storageNoticeText').textContent = 'Nothing was sent anywhere. Your next action saves a clean copy.';
     } else {
       box.hidden = true;
@@ -352,7 +352,7 @@
     wasPaused = paused;
     renderRunExtras(s, now);
     checkWindows(s, now);
-    document.title = (paused ? 'Paused · ' : '') + FT.fmtClock(virtualLeft) + ' · Flow Tab';
+    document.title = (paused ? 'Paused · ' : '') + FT.fmtClock(virtualLeft) + ' · QFlou';
     if ($('#pauseDialog').open) updatePause();
     if ($('#siteDialog').open) updateSite();
     if ($('#giveUpDialog').open) {
@@ -371,7 +371,7 @@
     $('#clock').textContent = timeFmt.format(now);
     var h = now.getHours();
     $('#greeting').textContent = h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-    if (!state.session) document.title = 'Flow Tab · Focus garden';
+    if (!state.session) document.title = 'QFlou · Focus garden';
   }
 
   // ---------- top stats ----------
@@ -446,7 +446,7 @@
     var banner = $('#demoNote');
     banner.classList.toggle('is-demo', mode !== 'real');
     banner.textContent = mode === 'sample'
-      ? 'Showing the sample garden: made-up sessions for trying Flow Tab. They never count in your real stats or streak.'
+      ? 'Showing the sample garden: made-up sessions for trying QFlou. They never count in your real stats or streak.'
       : mode === 'demo'
         ? 'Showing demo stats: demo sessions run at 1 min = 1 s, so their minutes and streak are kept apart from your real ones.'
         : 'Showing real stats.' + (demoCount ? ' ' + plural(demoCount, 'demo session') + ' are left out (switch to Demo to see them).' : '') + (state.sampleMode ? ' The sample garden is not included.' : '');
@@ -753,7 +753,7 @@
       renderFailed = false;
     } catch (err) {
       renderFailed = true;
-      try { console.warn('Flow Tab render problem', err); } catch (e) { /* ignore */ }
+      try { console.warn('QFlou render problem', err); } catch (e) { /* ignore */ }
     }
     renderStorageNotice();
   }
@@ -899,7 +899,7 @@
     $('#resetDialog').close();
     journeyMode = null;
     shownDrops = null;
-    if (run(E.deleteAll)) toast('All Flow Tab data deleted from this browser');
+    if (run(E.deleteAll)) toast('All QFlou data deleted from this browser');
   });
 
   // ---------- boot ----------

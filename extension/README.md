@@ -1,131 +1,164 @@
-# Flow Tab 🌱
+# QFlou: Focus Garden & Site Blocker 🌱
 
-**Flow Tab** là bản demo Chrome extension (Manifest V3) dựa trên app focus **Flow** của Minh Quân: trang **New Tab** trở thành một khu vườn sống. Hoàn thành một phiên focus thì nhận **giọt nước**, gom đủ giọt nước thì cây đang lớn nở ra và được trồng vào vườn. Trong lúc focus, các trang gây xao nhãng (do bạn tự chọn) được **tạm dừng nhẹ nhàng**, không chặn cứng.
+*Version 0.3.4 · Chrome extension, Manifest V3. In the app and the toolbar it is simply **QFlou**.*
 
-> Đây là demo chạy local. Chưa publish lên Chrome Web Store, không có server, không gửi dữ liệu đi đâu.
+> **0.3.4: new name.** The app formerly called **Flow Tab** is now **QFlou**. Only the name changed: your garden, site list, settings and exported files carry over (the internal storage keys `flowtab`, `flowtab-prefs`, `flowtab-backup` and the export schema `flowtab-export` keep their old names on purpose). Exports are now saved as `qflou-export-YYYY-MM-DD.json`; older `flow-tab-export-….json` files still import.
 
-![Khu vườn trên New Tab](screenshots/01-garden-newtab.png)
+QFlou turns your **New Tab page into a living garden**. Each focus session you finish earns **raindrops**; enough raindrops make the growing tree bloom and get planted in your garden. While a session runs, the sites you choose are **gently paused**: opening one shows QFlou's own page, **"Your garden is waiting."**
 
-Video demo khoảng 1 phút: `demo.mp4` (ảnh và video chỉ có trong thư mục, không có trong file zip).
+This version is built from the QC-passed website (the refactored web version): same look, same round-2 rules. The website's *simulated* pause screen is replaced by real pausing in Chrome. Everything stays on your computer.
 
-## Cài đặt (Load unpacked)
+> **Not published.** This is an unpacked build for testing. It is not on the Chrome Web Store and nothing has been deployed.
+>
+> **Release plan (Quân's decision):** an **unlisted** Chrome Web Store listing, so only people with the link can find it. Nothing has been submitted.
 
-1. Giải nén `flow-tab.zip` ra một thư mục, hoặc dùng thẳng thư mục `flow-tab/`.
-2. Mở Chrome (hoặc Edge, Brave… bản Chromium 116 trở lên), vào `chrome://extensions`.
-3. Bật **Developer mode** ở góc trên bên phải.
-4. Bấm **Load unpacked**, chọn thư mục chứa `manifest.json`.
-5. Mở một tab mới. Nếu Chrome hỏi “Giữ thay đổi trang New Tab?”, chọn **Keep it**.
-6. **Bật tạm dừng trang (bắt buộc, chỉ một lần):** trên New Tab có thẻ vàng **“Site pausing isn’t set up yet”**. Bấm **Allow sites in Settings**, Settings sẽ mở đúng bước **Step 2 · Allow Flow Tab on these sites**. Bấm nút **Allow Flow Tab on these sites**, rồi bấm **Allow** trong hộp thoại của Chrome. Khi thấy dòng “All set: … sites will be paused” là xong. Nếu bỏ qua bước này, các trang trong danh sách vẫn mở bình thường khi đang focus.
+## Install (Load unpacked)
 
-Mỗi lần thêm trang mới vào danh sách, Chrome sẽ hỏi lại cho đúng trang đó. Gỡ extension: bấm **Remove** trên thẻ Flow Tab trong `chrome://extensions` (dữ liệu bị xoá theo).
+1. Unzip the extension zip (or use the extension folder as is; in the GitHub repo it is `extension/`).
+2. In Chrome (116 or newer) open `chrome://extensions`.
+3. Turn on **Developer mode** (top right).
+4. Click **Load unpacked** and **pick the folder with your mouse** in the file dialog: the folder that contains `manifest.json`. (Typing a path by hand is where most people go wrong.)
+5. Open a new tab. Chrome may ask whether to keep the changed New Tab page: choose **Keep it**.
+6. Optional: pin QFlou from the puzzle-piece menu to see the countdown badge on its toolbar button.
 
-## Cách dùng
+At install QFlou asks for **no site access** and shows no warning. Site access is asked later, one site at a time (below).
 
-- **My Garden** (tab mới): khu vườn “đảo nổi” theo tinh thần Flow, số giọt nước, streak, cây đang lớn (Seed → Sprout → Sapling → Young tree) và thanh tiến độ.
-- **Bắt đầu focus**: chọn **10 / 20 / 30 / 60 phút** như màn “Focus duration” trong case study (thưởng 2 / 4 / 6 / 12 giọt, tức 1 giọt cho mỗi 5 phút), rồi bấm **Start focus**. Vòng timer đếm ngược, mây mưa tưới cây đang lớn. Vạch trắng trên vòng là mốc 2/3.
-- **Đóng tab vẫn chạy**: timer nằm ở service worker (`chrome.alarms`), nên đóng tab hay mở tab khác không làm hỏng phiên. Hết giờ sẽ có thông báo hệ thống.
-- **Trang gây xao nhãng**: mở một trang trong danh sách khi đang focus thì Chrome chuyển sang trang “Your garden is waiting.”:
-  - **Back to focus**: quay lại khu vườn.
-  - **Continue anyway**: giọt nước “bốc hơi” (mất 1 giọt khỏi phần thưởng của phiên này), tính là 1 lần xao nhãng, rồi mở trang gốc. Trang đó mở tự do đến hết phiên.
-  - Nếu phiên kết thúc khi bạn đang đứng ở trang tạm dừng, trang sẽ tự chuyển tới trang gốc.
-- **Mở khoá cây**: đủ giọt thì có animation cây lớn qua từng giai đoạn rồi nở bung, sau đó cây được trồng vào vườn. Có 6 loài tự vẽ bằng SVG: Meadow Oak, Morning Pine, Cherry Blossom, Silver Birch, Lilac Jacaranda, Lemon Tree (giá 10, 15, 20, 25, rồi 30 giọt mỗi cây). Rê chuột hoặc Tab vào cây để xem tên và ngày trồng.
-- **My Journey**: streak hiện tại và kỷ lục (số ngày liên tiếp có ít nhất 1 phiên *completed*), tổng thời gian focus, số phiên hoàn thành, biểu đồ 7 ngày và lịch sử phiên (trạng thái, thời lượng, giờ, số giọt, số lần xao nhãng). Phiên chạy ở demo mode vẫn có trong lịch sử (gắn nhãn “demo”) nhưng **không** được cộng vào thống kê, biểu đồ hay streak.
-- **Settings**: Step 1 sửa danh sách trang, Step 2 cấp quyền cho các trang đó, bật/tắt tạm dừng trang, chế độ demo, nạp dữ liệu mẫu, reset dữ liệu.
+## Setting up site pausing
 
-## “Thế nào là không hoàn thành?”
+The first time you press **Start** (or **Set up** under the Start button, or **Set up site pausing** in Settings), QFlou shows a short explainer **before** Chrome's own question:
 
-Case study Flow còn bỏ ngỏ câu hỏi này. Mốc 2/3 dưới đây là **đề xuất riêng của bản demo** (case study công khai không ghi mốc này). Kết quả cho 3 trường hợp khớp với slide *Validation* của Flow (Congrats / “You almost made it…” / thất bại 0 giọt):
+- Chrome will say QFlou can "read and change your data" on those sites. That's Chrome's standard wording for any extension that can redirect a site.
+- QFlou uses it only to show its pause page instead of the site during a focus session. It doesn't read, record or send what you do there.
+- **Click "Allow" with your mouse.** Pressing Enter chooses "Deny".
 
-| Kết quả | Khi nào | Phần thưởng | Ảnh hưởng |
-|---|---|---|---|
-| **Completed** | Timer chạy về 0 (kể cả khi đã đóng tab, hoặc tắt trình duyệt và mở lại sau giờ kết thúc) | Đủ giọt, trừ 1 giọt cho mỗi lần “Continue anyway”, tối thiểu 1 | Cây đang héo hồi phục, tính vào streak |
-| **Partial** | Bấm **End session early → Quit now** sau khi đã qua 2/3 thời gian | Một nửa phần thưởng | Không héo, không tính streak, ghi là *partial* |
-| **Not completed** | Bấm **End session early → Quit now** trước mốc 2/3 | 0 giọt từ phiên này | Cây đang lớn **héo nhẹ** (tối đa 3 mức), hồi phục ở phiên *completed* kế tiếp. Ghi là *not completed* |
+Choose **Not now** and the session still starts; sites without permission just open normally. Each site in Settings shows ✓ (will pause) or **needs permission** (click it to ask for that one site). Adding a site explains and asks for that site only (a site that already has permission is added without it). Removing a site gives its permission back to Chrome. **Delete all data** gives back every site permission and notifications. If you allowed a site before, Chrome may remember it and skip its question. If you deny, Settings shows "Site pausing is off. Your garden still grows." with **Try again** and **Choose fewer sites**.
 
-Nguyên tắc: **không bao giờ mất hết**. Giọt nước đã có và các cây đã trồng không bao giờ bị trừ, chỉ mất phần thưởng của phiên đang dở. Trước khi kết thúc sớm luôn có hộp thoại “Wanna quit?” (copy theo Flow) nói rõ hậu quả và còn bao lâu nữa thì giữ được phần thưởng một phần. Sau đó là thông điệp của Flow: *“Sometimes it’s okay to give up.”* Nếu bấm Quit khi thời gian thực ra đã hết, phiên vẫn được tính là completed.
+## Features
 
-Đóng tab **không** bị tính là bỏ cuộc. Mở trang gây xao nhãng cũng không làm hỏng phiên, chỉ làm bốc hơi giọt nước nếu bạn chọn tiếp tục.
+- **My Garden** on every New Tab: a floating island, 6 hand-drawn tree species, a growing tree that goes Seed → Sprout → Sapling → Young tree. Trees need 10, 15, 20, 25, then 30 raindrops.
+- **Focus 10 / 20 / 30 / 60 minutes** for **2 / 4 / 6 / 12 raindrops** (1 raindrop per 5 minutes). The chosen length is remembered (also across tabs), and the button says it: "Start 60-min focus".
+- **Real site pausing** during a session, with "Back to focus" and "Continue anyway" (rules below).
+- **Pause 5 min**, once per session.
+- **Toolbar countdown badge**: time left on a site you opened with Continue anyway (amber), otherwise the focus time left (green), "II" while paused. Clicking the button opens your garden.
+- **Durable timer**: close the tab or the whole browser; the session keeps its start and end time.
+- **My Journey**: streaks, minutes, completed sessions, a 7-day chart and history.
+- **Optional notification** when a session ends while you're in another tab. Offered once after your first completed session, or in Settings → Notifications. Off unless you turn it on.
+- **Settings**: your site list with permission status, the "How sessions are counted" rules, notifications, **Export data** / **Import data**, **Delete all data**.
+- **Export / import (0.3.3)**: **Export data** saves your garden, raindrops, journey and site list as a `.json` file (a normal download, no extra permission, nothing uploaded). **Import data** reads such a file, checks it (valid JSON, `schema: "flowtab-export"`, `schemaVersion` 1, at most 5 MB), cleans every value, shows what's in it (sessions, raindrops, trees, sites) and replaces your data only when you press **Replace**. Your current data is saved first in `chrome.storage.local` under **`flowtab-backup`**. Not available during a session. Site permissions are not in the file; after **Replace**, sites that are no longer on your list give their permission back to Chrome (like Delete all), and sites still on it keep theirs.
+- **Restore previous data (0.3.3)**: shown in Settings → Your data only while `flowtab-backup` exists. It shows what the backup holds (sessions, raindrops, trees, sites) and asks first; not available during a session. Restoring **swaps** the two: the backup becomes your data and your current data becomes the backup, so pressing it again undoes the restore. Sites not in the restored list give their permission back; restored sites without permission are not asked for automatically, the "X of Y sites will pause" banner says what's missing.
+- Accessible: keyboard and screen reader friendly, 44 px targets, `prefers-reduced-motion` respected.
 
-## Chế độ demo
+## Rules
 
-Vào **Settings → Demo mode (1 min = 1 s)**: 1 phút focus chỉ mất 1 giây (phiên 10 phút = 10 giây). Dùng để quay video hoặc thử nhanh. Không đổi được khi đang có phiên.
-
-- **Load sample garden**: nạp vườn mẫu (4 cây, 26 giọt, streak 5 ngày, kỷ lục 7 ngày, 15 phiên lịch sử). Hai phiên 10 phút (hoặc một phiên 20 phút) là mở khoá cây Lilac Jacaranda.
-- **Reset all data**: xoá vườn, giọt nước và lịch sử. **Giữ** danh sách trang, công tắc tạm dừng và demo mode.
-- Hai nút này bị khoá khi đang có phiên focus.
-
-**Kịch bản quay demo (khoảng 1 phút):**
-1. Cài extension, mở tab mới → thẻ vàng **Site pausing isn’t set up yet** → **Allow sites in Settings** → **Allow Flow Tab on these sites** → **Allow** trong hộp thoại Chrome. *(Không có bước này thì trang tạm dừng sẽ không hiện.)*
-2. Bật **Demo mode** → **Load sample garden** → về **My Garden**.
-3. Chọn **10 min** → **Start focus** → mở `youtube.com` (cùng tab hoặc tab khác) để thấy trang tạm dừng → **Back to focus** → đợi hết giờ (+2 giọt).
-4. Chạy thêm một phiên **10 min** → animation mở khoá **Lilac Jacaranda** → **Plant it in my garden**.
-5. Chọn **20 min** → **Start focus** → **End session early** → **Quit now** → kết quả *Not completed*, cây đang lớn héo nhẹ.
-6. Mở **My Journey**.
-
-## Quyền (permissions) và lý do
-
-| Quyền | Để làm gì |
+| | |
 |---|---|
-| `storage` | Lưu vườn, giọt nước, lịch sử, cài đặt trong `chrome.storage.local`. |
-| `alarms` | Báo hết giờ phiên focus ngay cả khi đã đóng tab (service worker có thể ngủ). |
-| `declarativeNetRequest` | Trong lúc focus, chuyển các trang trong danh sách sang trang tạm dừng của extension. Rule chỉ tồn tại trong phiên focus (session rules) và bị xoá khi phiên kết thúc. Extension không đọc nội dung trang hay lịch sử duyệt web. |
-| `notifications` | Một thông báo khi phiên hoàn thành (hữu ích khi đã đóng tab). |
-| `optional_host_permissions` (`*://*/*`) | **Không được cấp lúc cài.** Chrome chỉ hỏi ở Step 2 hoặc khi bạn thêm trang, và chỉ cho đúng tên miền đó (ví dụ `*://*.youtube.com/*`). Chrome bắt buộc có quyền này thì mới được chuyển hướng trang. Xoá trang khỏi danh sách thì quyền cũng được thu hồi. |
-| `chrome_url_overrides.newtab` | Thay trang New Tab bằng khu vườn. |
-| `web_accessible_resources` | Chỉ `blocked.html`, với `use_dynamic_url: true` (bắt buộc để chuyển hướng tới trang tạm dừng). Trang web khác không đọc được file nào của extension và không nhúng được trang tạm dừng vào iframe. |
+| **Completed** | The timer reached zero. Full reward minus 1 raindrop per "Continue anyway", **always at least 1**. A wilted tree recovers. |
+| **Partial** | Ended early after at least **2/3** of the focus time. Half the reward (rounded down) minus 1 per "Continue anyway"; this one can reach 0. No wilting, not counted for streaks. |
+| **Not completed** | Ended before 2/3. No raindrops from this session and the growing tree wilts a little (since 0.3.3: not a seed at 0%, which has no raindrops yet and nothing to lose). Raindrops you have and planted trees are never taken away. |
 
-Không dùng `tabs`, `history`, `webNavigation`, `scripting` hay content script. Service worker chỉ nhận lệnh từ chính các trang của extension, và lệnh “Continue anyway” chỉ được chấp nhận từ trang tạm dừng mở thành tab thật (không phải iframe) và cho đúng một trang có trong danh sách.
+The ring shows the 2/3 mark, and the chip under it says what it means: "2/3 · keep +6 if you stop after 40:00", then "✓ +6 secured".
 
-## Dữ liệu và quyền riêng tư
+**Continue anyway.** On the pause page, "Continue anyway · 5 min · −1" opens **only that site for 5 minutes**. Each press costs **a fixed 1 raindrop** (never more). A completed session always keeps at least 1 raindrop. Once a press can no longer cost anything, the button says so honestly: **"Continue anyway · 5 min · no raindrops left to lose"**, and the focus card shows the reward as "+1 (minimum)". That happens when the completed reward is already at its minimum of 1 and an early stop would already earn 0. Opening the same site again during its 5 minutes, in any tab, costs nothing. When the 5 minutes are up, tabs still on that site go back to the pause page with "Your 5 minutes on youtube.com are up." A 5-minute window never runs past the session's end.
 
-- Toàn bộ dữ liệu chỉ nằm trong `chrome.storage.local` của trình duyệt này.
-- Không backend, không tài khoản, không analytics, không gửi request mạng nào. Font và hình cây đều được đóng gói sẵn hoặc tự vẽ bằng SVG/CSS.
-- Dữ liệu hỏng hoặc thiếu field được tự kiểm tra và chuẩn hoá khi đọc, nên New Tab không bị lỗi. Lỗi kỹ thuật không hiện thẳng cho người dùng.
-- CSP của trang extension chỉ cho chạy script trong gói (`script-src 'self'`).
+**Pause 5 min** (decisions carried over from the website):
+1. Once per session, up to 5 minutes; it resumes by itself. The button then says "Pause used".
+2. Paused time doesn't count: the end time moves back by the pause. "Resume now" gives back the unused part.
+3. The 2/3 rule only counts focused time ("your pause doesn't count").
+4. Sites **stay paused** during a pause (the pause page says "Session paused · sites stay paused" and "Your session resumes in 03:12."). Continue anyway still works and still costs 1.
+5. Continue windows run on real time; they don't freeze during a pause.
 
-## Font
+**Closing the browser.** Closing tabs or the browser never ends a session; only "End early" does. Come back after the end time and it counts as **completed** (the result appears on your next New Tab). If Chrome restarts during a session, pausing resumes at start-up.
 
-- **Darumadrop One** cho tiêu đề, đúng font heading của case study Flow.
-- **Fredoka** cho số và nhãn bo tròn.
-- **Poppins** cho chữ thường.
+**Clock moved back** (same as the website): if the device clock goes back to before the session started, the session counts as just started (the timer holds at full length, never negative; quitting then counts as not completed). If it goes back to before the moment you pressed Pause, that pause is undone and given back, and you're told so. Pressing Pause while the clock is behind the start is refused without using up the pause. Moving the clock back only makes a session longer, so nobody gains from it.
 
-Cả ba đều dùng giấy phép SIL OFL 1.1, được subset Latin và đóng gói sẵn (xem `fonts/OFL.txt`).
+**Outside a session** the pause page never blocks: if Chrome ever shows it without a session (a stale rule), it says "No focus session right now" with a button to open the site.
 
-## Trợ năng (a11y)
+## Privacy, in short
 
-- Tôn trọng `prefers-reduced-motion`: tắt mây trôi, mưa, cây đung đưa, hiệu ứng nổ. Màn mở khoá chỉ hiện cây cuối cùng.
-- Focus ring rõ ràng. Mọi nút, chip, nút xoá trang và link trong câu đều có vùng bấm tối thiểu 44×44px.
-- Mọi điều khiển đều có label. Progressbar và timer có ARIA, có vùng `role="status"` báo mốc 2/3.
-- Dialog dùng `<dialog>` gốc (bẫy focus, Esc để đóng), có link “Skip to content”.
-- Màu chữ được chỉnh đậm hơn palette Flow để đạt WCAG AA (ví dụ xanh nút `#4A7A0C` với chữ trắng là 5.1:1). Đã kiểm tra bằng axe-core: 0 lỗi trên mọi màn.
+No server, no account, no analytics, no network requests, no remote code, no content scripts, no browsing history. Data lives in `chrome.storage.local`. Details and every permission's reason: **[PRIVACY.md](PRIVACY.md)**.
 
-## Cấu trúc thư mục
+| Permission | Why |
+|---|---|
+| `storage` | Saves your garden, sessions and site list on this computer. |
+| `alarms` | Ends the session, the pause and each 5-minute window on time, even with no QFlou page open. |
+| `declarativeNetRequestWithHostAccess` | Redirects the sites on your list to the pause page, only during a session. Works only on sites you allowed. |
+| optional host access, per site | Asked only for the sites you add. Not used to read page content. |
+| optional `notifications` | Only if you turn it on: a heads-up when a session ends. |
+
+## Decisions in this build (MVP scope)
+
+Following the Analyst's MVP scope, Creative's UX review, Quân's decisions after QC (0.3.1) and the 0.3.2 feedback round (tester feedback + Analyst/Creative/Brainstorm reviews):
+
+- **Redirect to the pause page + per-site permission** (not block-only), with the explainer above. *Decided: keep.*
+- **"Simulate a distraction" and the simulated site are removed.** Real pausing replaces them.
+- **Demo mode and the sample garden are removed** from the build (0.3.2), including the `?dev=1` flag, so demo raindrops can never mix into a real garden. Data left by an older test build is cleaned on load (see PRIVACY.md).
+- **Notifications stay an optional permission**, asked at the right moment, not at install. *Decided: keep.*
+- **Tabs opened with "Continue anyway" go back to the pause page after 5 minutes.** *Decided: keep.*
+- **The 1-raindrop floor for completed sessions stays.** The Continue button says "no raindrops left to lose" when a press costs nothing. *Decided.*
+- **`blocked.html` stays web-accessible on `<all_urls>`.** This grants no page access (see PRIVACY.md). *Decided: keep.*
+- **Tabs already open on a listed site when a session starts are not paused.** *Decided: a known limitation for this version* (see Known limitations).
+- **Release: unlisted** on the Chrome Web Store (not submitted yet).
+- The toolbar button shows a countdown badge (no popup). In the last 30 seconds of a 5-minute "Continue anyway" window it turns orange and, only if you turned notifications on, one heads-up notification is shown. The pause page and the New Tab show the exact time the site is paused again.
+- **Kept unchanged in 0.3.2:** the Continue rule (−1 per press, 5 minutes), the 1-raindrop floor and its "no raindrops left to lose" copy, and the wilting rule.
+- **0.3.3:** the name of the mark stays **"2/3"** (one constant, `FT.PARTIAL_LABEL` in `js/shared.js`, also fills the rules card). The app name in texts built by code comes from `FT.APP_NAME`; `manifest.json`, the HTML `<title>`s, the brand line and a few static sentences still said "Flow Tab" literally (in 0.3.3; since 0.3.4 the static app name is QFlou). On upgrade, demo raindrops are still subtracted and trees kept, but only demo raindrops still in the bank (see PRIVACY.md). The Continue rule, the floor and its copy, the wilting rule (apart from the 0% seed) and the permissions are unchanged.
+
+**Prepared outside the package, not published:**
+- privacy-policy page, for GitHub Pages (contact filled in); in the GitHub repo: `web/privacy/index.html`;
+- Chrome Web Store permission justifications; in the GitHub repo: `store/STORE-JUSTIFICATION.md`;
+- store images (done): 5 Store screenshots at 1280×800 in the order 01, 06 (Day 1), 02, 03, 04 (05 is kept as an extra, not uploaded) and a 440×280 promo tile; in the GitHub repo: `store/`.
+
+**Still open:** publishing the privacy-policy page. The contact address is filled in; publishing needs Quân's approval.
+
+## Known limitations
+
+- **Tabs already open on a listed site when a session starts are not paused** (decided for this version) until you navigate in them again (reload, follow a link, or type the address). Handling them would need more permissions (`tabs` or content scripts). Tabs opened with "Continue anyway" *are* sent back to the pause page when their 5 minutes end.
+- Only top-level page loads are paused (`main_frame`); a listed site embedded in another page (e.g. a video player) is not.
+- In a packed (store) build Chrome rounds alarms up to 30 seconds. While the background script is awake it also uses short timers, so the 5-minute re-pause, the 30-second warning and the end of a session are on time in practice; worst case they are up to ~30 s late when Chrome had put the script to sleep.
+- The 30-second warning is a badge colour (and an optional notification). QFlou can't draw anything on the site itself: that would need content scripts or the `scripting` permission, which it doesn't have.
+- The timer follows the system clock (see the clock rules).
+- One computer only: no sync between devices. You can move your data by hand with Export / Import (0.3.3).
+- Up to 100 sites; each address at most 64 characters, each part between dots at most 63. Add the main site instead of a long subdomain: subdomains pause too.
+- **The 64-character limit was measured on Chrome 159 with real `updateSessionRules`** (the longest address whose pause rule Chrome accepts; 65 is refused: "regexFilter exceeded the 2KB memory limit when compiled"). `isRegexSupported` says 72, which is wrong, so it isn't used. Older Chrome versions (the manifest allows 116+) may allow less. If Chrome refuses a rule anyway, only that site's rule is skipped, every other site is still paused, and Settings names the skipped site.
+- **Chrome may remember a site you allowed before** (e.g. one you removed and added again) and grant it without showing its question. QFlou can't know this in advance (`chrome.permissions.contains` is false until Chrome grants it), so its explainer still appears first and Chrome's question may then not come. Decided after QC handoff (FTX-009).
+- The public-suffix list is shortened (e.g. `co.uk` and `com.vn` are refused, but not every suffix is known).
+- Not yet done (see the MVP scope): the store listing itself, onboarding, i18n.
+- Two QFlou pages saving at the same moment are serialised with a Web Lock (`navigator.locks`), so neither change is lost.
+
+## For developers
+
+- **No demo mode or developer flag** (removed in 0.3.2). The tests move time instead: they shift the saved session's timestamps into the past (the `test_ext.py` helpers `shift` / `end_in` / `window_left`).
+- Architecture:
+  - `newtab.html` + `js/app.js`: the New Tab UI (from the website).
+  - `js/engine.js`: the session rules (start, Continue, Pause, 2/3, clock checks), shared by the New Tab page and the pause page. It keeps a synchronous in-memory copy of `chrome.storage.local` (loaded at start, updated through `chrome.storage.onChanged`), so the website's rule code runs unchanged.
+  - `js/shared.js`, `js/trees.js`: constants, data checks, artwork. `FT.rewardsNow()` is the one place every screen reads reward numbers from, and `FT.fmtMinutes()` / `FT.focusedMinutes()` the one minutes rule (always rounded down).
+  - `blocked.html` + `js/blocked.js`: the pause page. "Continue anyway" saves the 5-minute window, waits until the background script has lifted that site's rule, then opens the address you asked for.
+  - `sw.js`: the background service worker. It never edits your garden; it turns the saved state into `declarativeNetRequest` session rules (only for sites you allowed), wakes up with `chrome.alarms` when something changes by time, sends tabs back to the pause page when a 5-minute window ends, keeps the badge current and, if allowed, notifies 30 seconds before a 5-minute window ends and when a session ends.
+- Tests and tooling are kept outside the package (they are not in the extension zip or the GitHub repo):
+  - `test_ext.py`: Playwright, headed Chromium under Xvfb, with Chrome's real permission prompt. Last run (0.3.4): 336/336 pass.
+  - `verify_zip.py`: loads the unzipped package. Last run (0.3.4): 15/15 pass.
+  - `shots.py`: takes the screenshots.
+
+## Screenshots
+
+Taken from the real extension at 1440×900. The garden and history are a realistic made-up week saved into storage. Run `shots.py` to retake them.
+
+- `screenshots/01-newtab-garden.png`
+- `screenshots/02-permission-explainer.png`
+- `screenshots/03-settings.png`
+- `screenshots/04-focus-session.png`
+- `screenshots/05-pause.png`
+- `screenshots/06-blocked-page.png`
+- `screenshots/07-continue-countdown.png`
+- `screenshots/08-paused-again.png`
+- `screenshots/09-journey.png`
+- `screenshots/10-blocked-while-paused.png`
+- `screenshots/11-continue-at-floor.png`
 
 ```
-manifest.json      Manifest V3
-sw.js              Service worker: timer (alarms), tính thưởng, rule tạm dừng trang
-newtab.html        My Garden / My Journey / Settings
-blocked.html       Trang “tạm dừng” khi mở trang gây xao nhãng
-js/shared.js       Hằng số, luật thưởng, streak, kiểm tra dữ liệu
-js/trees.js        6 loài cây + các giai đoạn lớn + đảo vườn (SVG tự vẽ)
-js/newtab.js       Giao diện tab mới
-js/blocked.js      Logic trang tạm dừng
-css/               base.css, newtab.css, blocked.css
-fonts/             Darumadrop One, Fredoka, Poppins (subset Latin, WOFF2) + OFL.txt
-icons/             Icon extension (tự vẽ)
-screenshots/       Ảnh chụp từ extension thật (không có trong zip)
-demo.mp4           Video demo (không có trong zip)
+manifest.json   MV3 manifest
+newtab.html     New Tab page          blocked.html   pause page
+sw.js           background worker     js/            app, engine, shared, trees, blocked
+css/            base, app, ext        fonts/         bundled fonts (OFL)
+icons/          16/32/48/128          README.md, PRIVACY.md, CHANGELOG.md
+screenshots/    not in the zip
 ```
-
-## Giới hạn đã biết
-
-- **Demo, chưa phải sản phẩm**: chưa có seed/challenge, Town Market, nhiều khu vườn, tag, nhạc như app Flow đầy đủ. Chỉ có 1 khu vườn, hiển thị tối đa 12 cây (từ cây thứ 13 vẫn được tính nhưng không vẽ).
-- **Trang tạm dừng cần quyền theo từng tên miền** (bước 6 ở trên). Chưa cấp thì trang đó không bị tạm dừng. New Tab hiện thẻ vàng nhắc cho tới khi cấp xong.
-- **Tab đã mở sẵn không bị chặn**: chỉ lượt điều hướng mới tới trang trong danh sách mới bị tạm dừng. Tab đang mở YouTube từ trước khi bắt đầu phiên vẫn dùng được.
-- Chỉ áp dụng trong trình duyệt. Extension không biết bạn dùng app khác trên máy hay điện thoại.
-- Tắt hẳn trình duyệt và mở lại sau giờ kết thúc thì phiên vẫn được tính là **completed** (quyết định thiết kế).
-- **Demo mode bị giới hạn ở bản đóng gói**: demo mode dùng alarm ngắn hơn 30 giây. Chrome chỉ cho phép điều này với extension unpacked. Ở bản đóng gói (CRX/Web Store), alarm bị làm tròn lên 30 giây: tab đang mở vẫn tự kết thúc phiên đúng giờ, nhưng nếu đã đóng tab thì phiên và thông báo có thể chốt trễ tới 30 giây.
-- Giờ hệ thống: mọi tính toán dựa trên đồng hồ máy. Chỉnh giờ máy sẽ làm phiên ngắn hoặc dài hơn.
-- Giao diện bằng tiếng Anh để đồng bộ với case study Flow. Font đóng gói không có dấu tiếng Việt (tự fallback sang font hệ thống).
-- Tên miền quốc tế (IDN) hiện ở dạng punycode (ví dụ `xn--bcher-kva.de`). Chỉ chặn được một danh sách ngắn các hậu tố công cộng phổ biến (như `co.uk`, `com.vn`), chưa dùng Public Suffix List đầy đủ.
-- Streak tính theo ngày giờ địa phương của máy.

@@ -1,0 +1,81 @@
+/* QFlou extension only: site access (P0-4 explainer), and the pause page (blocked.html). */
+.access-notice { display: flex; gap: 12px; align-items: flex-start; text-align: left; background: #FFF8D0; border: 1.5px solid #F0D96A; border-radius: 18px; padding: 14px 16px; margin: -6px 0 18px; animation: noticeIn .45s var(--ease-spring); }
+.access-notice[hidden] { display: none; }
+.access-notice__icon { flex: none; width: 26px; height: 26px; margin-top: 2px; }
+.access-notice__title { font-weight: 600; color: #4A3B00; }
+.access-notice__text { font-size: 13px; color: #5E4B00; margin: 2px 0 10px; }
+@keyframes noticeIn { from { opacity: 0; transform: translateY(-6px); } }
+.site-form__hint { font-size: 13px; color: var(--muted); margin-top: 6px; }
+.site.is-noaccess .site__dot { background: #fff; border: 2px solid #8B8F80; }
+.site__tag { font-size: 12px; font-weight: 500; color: #5E4B00; background: #FFF1B8; border-radius: 999px; padding: 2px 8px; margin-left: 6px; }
+.access { margin-top: 16px; padding: 16px 18px; border-radius: 18px; background: var(--lavender-soft); border: 2px solid transparent; display: flex; gap: 8px 14px; align-items: center; flex-wrap: wrap; transition: border-color .3s; }
+.access[hidden] { display: none; }
+.access__step { width: 100%; font-weight: 600; color: #3A2580; }
+.access__text { flex: 1; min-width: 200px; font-size: 13.5px; color: #3A2580; }
+.access__sub { width: 100%; font-size: 13px; color: var(--green-deep); }
+.access__sub[hidden] { display: none; }
+.access.is-done { background: #E9F3D2; }
+.access.is-done .access__step, .access.is-done .access__text { color: var(--green-deep); }
+.access.is-highlight { border-color: var(--purple-deep); animation: pulse 1.2s ease-out 2; }
+.access:focus { outline: none; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(106, 63, 214, .45); } 100% { box-shadow: 0 0 0 16px rgba(106, 63, 214, 0); } }
+.denied { margin-top: 12px; padding: 14px 16px; border-radius: 18px; background: #FFF8D0; border: 1.5px solid #F0D96A; color: #4A3B00; }
+.denied[hidden] { display: none; }
+.denied__title { font-weight: 600; }
+.denied__text { font-size: 13.5px; margin: 2px 0 10px; }
+.perm { text-align: left; width: min(520px, calc(100vw - 32px)); }
+.perm .eyebrow, .perm .dialog__title { text-align: left; }
+.perm__lead { color: var(--muted); font-size: 14.5px; }
+.perm__quote { margin: 10px 0 14px; padding: 10px 14px; border-radius: 12px; background: #F1F2EC; color: #33362C; font-size: 13.5px; }
+.perm__sites { border: 1.5px solid var(--line); border-radius: 14px; padding: 8px 12px 10px; margin: 0 0 14px; }
+.perm__sites[hidden] { display: none; }
+.perm__sites legend { font-size: 13px; font-weight: 600; padding: 0 6px; }
+.perm__list { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.perm__list label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; cursor: pointer; }
+.perm__list input { width: 18px; height: 18px; accent-color: var(--green-strong); }
+.perm__facts { list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 10px; font-size: 14px; }
+.perm__fact { display: flex; gap: 10px; align-items: flex-start; }
+.perm__icon { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+.perm__fact--yes .perm__icon { background: #E3F0C8; color: #2F5208; }
+.perm__fact--lock .perm__icon { font-size: 12px; } /* 0.3.2: the privacy line uses a lock, never a cross */
+.perm__fact--tip .perm__icon { background: #FFF1B8; color: #5E4B00; }
+.perm .dialog__actions { flex-direction: column; align-items: stretch; }
+.perm__skip { align-self: center; font-weight: 500; min-height: 44px; }
+
+/* The pause page: the same card the website showed in a dialog, here as a whole page. */
+.blocked-page { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+.blocked-page .pause { width: min(520px, 100%); margin-top: 96px; }
+.blocked-page .pause[hidden] { display: none; }
+/* UX-03 explainer */
+.perm__names { font-weight: 600; color: var(--ink); font-size: 14.5px; margin: -4px 0 8px; overflow-wrap: anywhere; }
+.perm__tip { font-size: 13.5px; color: #5E4B00; background: #FFF8D0; border: 1.5px solid #F0D96A; border-radius: 12px; padding: 8px 12px; margin: 0 0 16px; }
+.site__check { color: var(--green-deep); font-weight: 700; margin-left: 4px; }
+button.site__tag { border: 0; cursor: pointer; min-height: 32px; font: inherit; font-size: 12px; font-weight: 600; }
+button.site__tag:hover { background: #FFE58A; }
+.site.is-noaccess .site__dot { background: #E0B400; border: 0; }
+/* UX-01: the hint under Start follows the permission state; amber (never red) when pausing is off */
+.focus__hint.is-off { background: var(--amber-bg); border: 1.5px solid var(--amber-line); color: var(--amber-ink); border-radius: 14px; padding: 8px 12px; }
+/* UX-08: the 2/3 marker explains itself and has >= 3:1 contrast (#2C3124: 5.06:1 on the green bar, 11.75:1 on the track) */
+.ring__mark { stroke: #2C3124; stroke-width: 22; stroke-dasharray: 4 996; opacity: 1; }
+.mark-chip { display: table; margin: 4px auto 12px; padding: 5px 12px; border-radius: 999px; background: #F1F2EC; color: var(--ink); font-size: 13.5px; font-weight: 500; }
+.mark-chip.is-secured { background: #E3F0C8; color: #2F5208; }
+.mark-chip.is-pulse { animation: markPulse .3s ease-out; }
+@keyframes markPulse { 50% { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .mark-chip.is-pulse { animation: none; } }
+/* UX-10: one row of secondary actions, 44px tall, 12px apart */
+.run-actions { gap: 12px; }
+.run-actions .btn { min-height: 44px; }
+#pauseBtn::before { content: ''; display: inline-block; width: 10px; height: 12px; margin-right: 8px; border-left: 3px solid currentColor; border-right: 3px solid currentColor; box-sizing: border-box; }
+.notify-ask { margin: 4px 0 14px; padding: 12px 14px; border-radius: 16px; background: var(--lavender-soft); text-align: left; }
+.notify-ask[hidden] { display: none; }
+.notify-ask__text { font-size: 14px; color: #3A2580; margin-bottom: 8px; }
+.rules:focus { outline: 3px solid var(--purple-deep); outline-offset: 3px; }
+/* UX-04: Continue anyway border >= 3:1 (#7C8462 is 3.94:1 on white), ink text, 12px+ gap */
+.blocked-page .pause__actions { gap: 14px; }
+.blocked-page #continue { --btn-bd: #7C8462; --btn-fg: var(--ink); }
+.blocked-page #openSite[hidden], .blocked-page #continue[hidden], .blocked-page #back[hidden] { display: none; }
+.btn__drop { width: 16px; height: 16px; margin-left: 2px; vertical-align: -2px; }
+
+/* 0.3.2 (task 6): when the site is paused again after "Continue anyway". */
+.pause__close { margin-top: 14px; font-size: 14px; font-weight: 600; color: #3F4636; font-variant-numeric: tabular-nums; }
+.pause__close[hidden] { display: none; }

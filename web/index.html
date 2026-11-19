@@ -5,8 +5,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Flow Tab: a focus garden that grows while you work. Static demo, all data stays in this browser.">
-  <title>Flow Tab · Focus garden</title>
+  <meta name="description" content="QFlou: a focus garden that grows while you work. Static demo, all data stays in this browser.">
+  <title>QFlou · Focus garden</title>
   <link rel="icon" href="icons/icon32.png">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/app.css">
@@ -28,7 +28,7 @@
   <div class="topbar__left">
     <a class="brand" href="#garden" data-view-link="garden">
       <svg class="brand__mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><circle cx="20" cy="20" r="20" fill="#7EAE1C"/><path d="M20 7C16.5 12.4 12.5 16.2 12.5 21.2a7.5 7.5 0 0 0 15 0C27.5 16.2 23.5 12.4 20 7Z" fill="#fff"/><path d="M20 30c0-5 1.8-8.2 5-10" stroke="#7EAE1C" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>
-      <span class="brand__name">Flow<span class="brand__tab">Tab</span></span>
+      <span class="brand__name"><span class="brand__q">Q</span>Flou</span>
     </a>
     <span class="demo-chip" id="demoBadge"><span class="demo-chip__long">DEMO · 1 min = 1 s</span><span class="demo-chip__short">DEMO</span></span>
   </div>
@@ -55,7 +55,7 @@
   </header>
 
   <div class="framed-notice" id="framedNotice" role="alert" hidden>
-    <p><strong>Flow Tab can’t run inside another page.</strong> Open it directly in its own browser tab.</p>
+    <p><strong>QFlou can’t run inside another page.</strong> Open it directly in its own browser tab.</p>
   </div>
 
   <main id="main">
@@ -235,6 +235,9 @@
       </div>
     </section>
   </main>
+  <footer class="site-footer">
+    <a href="privacy/index.html">Privacy</a>
+  </footer>
 
   <!-- Simulated pause screen (stands in for the extension's blocked page) -->
   <dialog class="pause-dialog" id="pauseDialog" aria-labelledby="pauseTitle">
@@ -311,7 +314,7 @@
   <!-- Reset confirmation -->
   <dialog class="dialog dialog--small" id="resetDialog" aria-labelledby="resetTitle">
     <h2 class="dialog__title" id="resetTitle">Delete all data?</h2>
-    <p class="dialog__text">This permanently removes everything Flow Tab saved in this browser: your garden, raindrops, journey, settings and the sample garden. It can’t be undone.</p>
+    <p class="dialog__text">This permanently removes everything QFlou saved in this browser: your garden, raindrops, journey, settings and the sample garden. It can’t be undone.</p>
     <div class="dialog__actions">
       <button class="btn btn--secondary" id="cancelReset" type="button">Cancel</button>
       <button class="btn btn--danger" id="confirmReset" type="button">Delete everything</button>
@@ -320,6 +323,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <p class="sr-only" id="timerStatus" role="status" aria-live="polite"></p>
-  <noscript><p class="noscript">Flow Tab needs JavaScript to run. Nothing is sent anywhere; everything stays in this browser.</p></noscript>
+  <noscript><p class="noscript">QFlou needs JavaScript to run. Nothing is sent anywhere; everything stays in this browser.</p></noscript>
 </body>
 </html>
