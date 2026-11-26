@@ -5,7 +5,7 @@
   'use strict';
   var FT = window.FT;
   var KEY = FT.STORAGE_KEY;            // your real garden
-  var SAMPLE_KEY = FT.STORAGE_KEY + '-sample'; // FTW-001: the sample garden lives in its own key, never in KEY
+  var SAMPLE_KEY = FT.STORAGE_KEY + '-sample'; // 0.3.5 and older kept a sample garden here; 0.3.6 removes it on load (and in Delete all data)
 
   var status = { persistent: false, reason: '', corrupt: false };
   var memory = {}; // in-memory copies per key (the only copies when storage is unavailable)
@@ -53,36 +53,21 @@
     var ls = storage();
     if (ls) { try { ls.removeItem(key); } catch (e) { /* storage unavailable: memory is already cleared */ } }
   }
-  function sampleActive() {
-    var raw = readRaw(SAMPLE_KEY);
-    return !!(raw && typeof raw === 'object' && !Array.isArray(raw));
-  }
-
   function loadReal() { return FT.normalizeState(readRaw(KEY)); }
 
-  /** The garden you're looking at: the sample garden while it's open, otherwise your real one.
-      Settings (sites, demo mode, chosen duration) always come from, and are saved to, the real store. */
+  /** 0.3.6: always your own garden. The sample garden is now a view-only picture built in memory by the page
+      (FT.sampleGarden); it is never stored, so nothing here reads or writes a sample store any more. A sample
+      store left by 0.3.5 or older (SAMPLE_KEY) is never read; it is removed on load. */
   function load() {
     var real = loadReal();
-    if (!sampleActive()) { real.sampleMode = false; return real; }
-    var s = FT.normalizeState(readRaw(SAMPLE_KEY));
-    s.settings = real.settings;
-    s.sampleMode = true;
-    return s;
+    real.sampleMode = false;
+    return real;
   }
 
   function save(state) {
-    var sample = !!state.sampleMode;
     var copy = Object.assign({}, state);
     delete copy.sampleMode;
-    if (!sample) { writeRaw(KEY, copy); return; }
-    var real = loadReal();
-    if (JSON.stringify(real.settings) !== JSON.stringify(copy.settings)) {
-      real.settings = copy.settings;
-      writeRaw(KEY, real);
-    }
-    delete copy.settings;
-    writeRaw(SAMPLE_KEY, copy);
+    writeRaw(KEY, copy);
   }
 
   /** FTW2-004: the device clock went back to before the moment Pause was pressed. We can't tell how
@@ -167,6 +152,17 @@
     return record;
   }
 
+  // 0.3.6: 0.3.5 and older kept a sample garden in its own key. On load, remove that one old key (only if it
+  // is there). Your real data (KEY) and anything else in this browser's storage are never touched.
+  var LEGACY_KEYS = [SAMPLE_KEY];
+  (function dropLegacy() {
+    var ls = storage();
+    if (!ls || !status.persistent) return;
+    LEGACY_KEYS.forEach(function (k) {
+      try { if (ls.getItem(k) !== null) ls.removeItem(k); } catch (e) { /* storage unavailable: nothing to clean */ }
+    });
+  })();
+
   var BUSY = 'Finish or end your focus session first.';
 
   var api = {
@@ -204,8 +200,10 @@
         finish(st, Date.now() >= st.session.endsAt ? 'completed' : 'gaveup');
       });
     },
-    /** Simulated "Continue anyway": opens only this site for 5 minutes, then it's paused again.
-        Fixed cost: 1 raindrop per press, never escalating. Pressing again while it's open costs nothing. */
+    /** Simulated "Continue anyway" (0.3.5, like the extension): starts ONE shared 5-minute break for all
+        listed sites, then they are paused again. Fixed cost: 1 raindrop per press, never escalating.
+        During a break every listed site is open and pressing again costs nothing (the site is just
+        added to the list shown, with the same end time). Not during a pause: resume first. */
     distraction: function (site) {
       return mutate(function (st) {
         var s = st.session;
@@ -213,9 +211,16 @@
         if (!s || now >= s.endsAt) return;
         var d = FT.normalizeDomain(site);
         if (!d || st.settings.sites.indexOf(d) < 0) throw new Error('Not a site on your list.');
-        if (s.allowed.some(function (a) { return a.domain === d && a.until > now; })) return;
-        s.allowed = s.allowed.filter(function (a) { return a.domain !== d && a.until > now; });
-        s.allowed.push({ domain: d, until: Math.min(s.endsAt, now + FT.continueLength(s)) });
+        if (FT.isPaused(s, now)) throw new Error('Your timer is on hold. Resume focus first.');
+        // Q36-06: too close to the end, the break would expire before the site opens: no charge, no break.
+        if (s.endsAt - now < FT.CONTINUE_MIN_LEFT_MS) throw new Error('Your focus ends in a moment. No raindrop taken.');
+        var open = s.allowed.filter(function (a) { return a.until > now; });
+        if (open.length) {
+          if (!open.some(function (a) { return a.domain === d; })) open.push({ domain: d, until: open[0].until });
+          s.allowed = open;
+          return;
+        }
+        s.allowed = [{ domain: d, until: Math.min(s.endsAt, now + FT.continueLength(s)) }];
         s.distractions += FT.CONTINUE_COST;
       });
     },
@@ -226,6 +231,7 @@
         var now = Date.now();
         if (!s || now >= s.endsAt || FT.isPaused(s, now)) return;
         if (s.pauses >= FT.MAX_PAUSES) throw new Error('This session’s pause is already used.');
+        if (FT.openWindows(s, now).length) throw new Error('Your 5-minute break is running. You can pause once it ends.');
         // FTW2-005: with the clock behind the session start, the timer is already holding at the start,
         // and a pause stamped before the start couldn't be kept. Nothing is used up.
         if (now < s.startedAt) throw new Error('Your device clock moved back, so the timer is already holding. Pause is free to use once the clock catches up.');
@@ -267,22 +273,6 @@
       });
     },
     /** FTW-001: open the sample garden in its own store. Your real garden is not touched. */
-    seed: function () {
-      var cur = load();
-      if (cur.session) throw new Error(BUSY);
-      var real = loadReal();
-      var sample = seedState(real);
-      delete sample.settings;
-      writeRaw(SAMPLE_KEY, sample);
-      return load();
-    },
-    /** Leave the sample garden: deletes only the sample store, your real data is untouched. */
-    exitSample: function () {
-      var cur = load();
-      if (cur.sampleMode && cur.session) throw new Error(BUSY);
-      removeRaw(SAMPLE_KEY);
-      return load();
-    },
     /** Delete everything QFlou stored in this browser (real and sample). Nothing is written back afterwards. */
     deleteAll: function () {
       var st = load();
@@ -298,53 +288,6 @@
     },
     BUSY: BUSY,
   };
-
-  // ---------- demo data ----------
-  function seedState(current) {
-    var st = FT.defaultState();
-    st.settings = Object.assign({}, current.settings, { sites: current.settings.sites.slice() });
-    var now = new Date();
-    var at = function (daysAgo, hour, min) { return new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo, hour, min).getTime(); };
-    var plan = [
-      // [daysAgo, hour, minute, minutes, status, distractions]; daysAgo 0 is placed relative to "now"
-      [0, null, null, 20, 'completed', 0],
-      [1, 20, 40, 60, 'completed', 1],
-      [1, 14, 10, 10, 'incomplete', 2],
-      [2, 10, 30, 30, 'completed', 0],
-      [3, 16, 0, 20, 'partial', 1],
-      [3, 9, 15, 20, 'completed', 0],
-      [4, 21, 5, 10, 'completed', 0],
-      [5, 11, 0, 60, 'incomplete', 3],
-      [6, 8, 45, 30, 'completed', 0],
-      [7, 19, 30, 60, 'completed', 0],
-      [8, 10, 0, 20, 'completed', 1],
-      [9, 15, 20, 30, 'completed', 0],
-      [10, 9, 0, 10, 'completed', 0],
-      [11, 13, 30, 60, 'completed', 0],
-      [12, 10, 10, 20, 'completed', 0],
-    ];
-    var startOfToday = at(0, 0, 0);
-    st.sessions = plan.map(function (p, i) {
-      var d = p[0], h = p[1], m = p[2], minutes = p[3], stt = p[4], distractions = p[5];
-      // Today's sample session always ends in the past (about 2 h ago, or right after midnight).
-      var startedAt = h === null
-        ? Math.min(now.getTime() - minutes * 60000, Math.max(startOfToday, now.getTime() - 2 * 3600000))
-        : at(d, h, m);
-      var fraction = stt === 'completed' ? 1 : stt === 'partial' ? 0.8 : 0.3;
-      var drops = stt === 'completed' ? Math.max(1, FT.rewardFor(minutes) - distractions)
-        : stt === 'partial' ? Math.max(0, FT.partialRewardFor(minutes) - distractions) : 0;
-      return {
-        id: 'seed-' + i, minutes: minutes, focusedMinutes: Math.round(minutes * fraction),
-        startedAt: startedAt, endedAt: startedAt + minutes * fraction * 60000,
-        status: stt, drops: drops, distractions: distractions, demo: false, sample: true,
-      };
-    });
-    st.garden = ['oak', 'pine', 'cherry', 'birch'].map(function (species, i) { return { species: species, plantedAt: at(12 - i * 3, 12, 0) }; });
-    st.nextIndex = 4;
-    st.drops = 26;
-    st.totalDrops = st.sessions.reduce(function (a, x) { return a + x.drops; }, 0);
-    return st;
-  }
 
   FT.engine = api;
 })();

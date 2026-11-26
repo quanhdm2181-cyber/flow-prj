@@ -14,7 +14,7 @@
 <main>
 <div class="card">
   <h1>QFlou: Privacy Policy</h1>
-  <p class="meta">Chrome extension by Minh Quan · Applies to version 0.3.4 and later (called Flow Tab up to 0.3.3) · Last updated: 19 November 2026</p>
+  <p class="meta">Chrome extension by Minh Quan · Applies to version 0.3.6 and later (called Flow Tab up to 0.3.3) · Last updated: 26 November 2026</p>
 
   <p class="summary"><strong>In short:</strong> QFlou keeps everything on your own computer. It has no server and no account. It uses no analytics, ads or tracking, and it does not collect, sell or share any personal data.</p>
 
@@ -25,11 +25,11 @@
   <p>All data is stored locally in your browser using Chrome's extension storage (<code>chrome.storage.local</code>) on your computer. It is never sent to the developer or anyone else.</p>
   <table>
     <tr><th>Your site list</th><td>The domain names you add, such as <code>youtube.com</code>. No full web addresses.</td></tr>
-    <tr><th>Settings</th><td>Your chosen session length and a few on/off choices.</td></tr>
+    <tr><th>Settings</th><td>Your chosen session length and a few on/off choices (since 0.3.6 also whether you want the “Focus complete” note when your tree has grown).</td></tr>
     <tr><th>Garden and session results</th><td>Trees, raindrops, and past sessions: length, start and end time, focused minutes, result, raindrops earned, how many times “Continue anyway” was used, and whether Pause was used.</td></tr>
-    <tr><th>The session that is running</th><td>Its start and end time, the pause, and each open “Continue anyway” window, saved only as a domain name and an end time (for example <code>youtube.com</code> until 22:15).</td></tr>
+    <tr><th>The session that is running</th><td>Its start and end time, the pause, and the end time of the shared 5-minute “Continue anyway” break, if one is running. No address is saved.</td></tr>
     <tr><th>Backup before an import</th><td>Only if you use “Import data”: your previous data, kept in Chrome on your computer under the name <code>flowtab-backup</code> until your next import or until you delete all data. “Restore previous data” swaps it with your current data, so a restore can be undone.</td></tr>
-    <tr><th>Temporary working notes</th><td>Kept in memory only (<code>chrome.storage.session</code>) and cleared when Chrome closes: which 5-minute “Continue anyway” windows are open, the last session a notification was shown for, the last window that got its 30-second heads-up, and (only if Chrome refuses a pause rule) which listed sites could not be paused.</td></tr>
+    <tr><th>Temporary working notes</th><td>Kept in memory only (<code>chrome.storage.session</code>) and cleared when Chrome closes: whether the 5-minute “Continue anyway” break is open, the last session a notification was shown for, the last break that got its 30-second heads-up, the session the gentle “Your garden is waiting” note was shown for (so it appears at most once), the id of the last tab you were on that is not a listed site (only a tab id, never an address; used by “Back to focus” and removed when the session ends), and (only if Chrome refuses a pause rule) which listed sites could not be paused.</td></tr>
   </table>
 
   <h2>Exporting and importing your data</h2>
@@ -38,8 +38,8 @@
   <h2>How QFlou touches your tabs</h2>
   <ul>
     <li><strong>The address you tried to open</strong> is passed to the pause page in that page's own address (the part after <code>#</code>). That way “Continue anyway” can take you back to it. It is never saved or sent anywhere.</li>
-    <li><strong>When a 5-minute “Continue anyway” window ends</strong>, QFlou looks for tabs that are still on that one site and sends them back to the pause page. It can only find tabs on sites you allowed, because it has no general access to your tabs. Nothing about those tabs is stored.</li>
-    <li>Tabs that were already open on a listed site before a session started are not touched.</li>
+    <li><strong>Tab guard:</strong> during a focus session, when you switch to a tab or a window that shows a site on your list (also one opened before the session), QFlou sends that tab to the pause page, unless a break is running. Chrome only tells QFlou the address of tabs on sites you allowed, because it has no general access to your tabs. Other tabs, New Tab and <code>chrome://</code> pages are never touched. QFlou does not save the address and does not record which tabs you switch between.</li>
+    <li><strong>When the 5-minute “Continue anyway” break ends</strong>, QFlou looks for tabs that are still on a listed site and sends them back to the pause page. It can only find tabs on sites you allowed. Nothing about those tabs is stored.</li>
   </ul>
 
   <h2>What QFlou never collects</h2>
@@ -53,10 +53,10 @@
   <h2>Permissions and why they are needed</h2>
   <table>
     <tr><th>Storage</th><td>To save the data listed above on your computer.</td></tr>
-    <tr><th>Alarms</th><td>To end a focus session, a pause, or a 5-minute “Continue anyway” window on time.</td></tr>
+    <tr><th>Alarms</th><td>To end a focus session, a pause, or the 5-minute “Continue anyway” break on time.</td></tr>
     <tr><th>Declarative Net Request (with host access)</th><td>To show QFlou's pause page instead of a site on your list, only during a focus session, and only on sites you allowed.</td></tr>
     <tr><th>Site access (optional, per site)</th><td>Nothing is granted at install. QFlou asks for access to each site on your list, one by one, with an explanation first. Chrome calls this “read and change your data” on that site; QFlou only uses it to show its pause page there. Removing a site, or using “Delete all data”, gives the access back.</td></tr>
-    <tr><th>Notifications (optional)</th><td>Off unless you turn it on: one notification when a focus session ends while you are in another tab, and one heads-up about 30 seconds before a 5-minute “Continue anyway” window ends.</td></tr>
+    <tr><th>Notifications (optional)</th><td>Off unless you turn it on: one notification when a focus session ends while you are in another tab (you can switch just this one off in Settings), one heads-up about 30 seconds before the 5-minute “Continue anyway” break ends, and one gentle note per session the first time you go to a listed site (never while the 30-second heads-up is showing).</td></tr>
     <tr><th>Pause page made loadable for redirects</th><td>The extension's pause page is declared “web accessible” so Chrome can show it in place of a paused site. This does not give QFlou access to read or change any page, and websites cannot use it to detect QFlou.</td></tr>
   </table>
 

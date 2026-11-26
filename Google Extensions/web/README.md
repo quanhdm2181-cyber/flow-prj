@@ -1,8 +1,14 @@
 # QFlou (bản website tĩnh) 🌱
 
+> **0.3.6:** bản web cập nhật theo extension: **danh sách cây mở khoá** (tên cây, số raindrop cần, đã mở/đang lớn/khoá) thay cho dòng "Home garden · N trees", **vườn đầy thì cây tự thu nhỏ** (không mất cây nào, bấm vào cây để xem tên và ngày trồng), **focus toàn màn hình** (bấm Start là vào full screen; thoát full screen giữa phiên thì hiện màn tạm dừng như "Simulate a distraction", có thêm nút **End session**; thoát full screen không tốn gì, chỉ Continue anyway mới trừ), **vườn mẫu chỉ để xem** (5 cây, không lưu gì vào `localStorage`) và **My Journey chỉ hiện dữ liệu thật** (nút Real · Demo bị ẩn, code giữ sau cờ `JOURNEY_MODE_SWITCH`). Công tắc thông báo "cây lớn xong" chỉ có trong extension (website không dùng Notification). Ảnh Meadow Oak và Morning Pine lấy từ file Figma case study Flow, xem `assets/ASSETS.md`.
+>
+> **0.3.6, sửa sau vòng kiểm thử 1:** My Journey bỏ phiên demo khỏi cả danh sách lẫn ô "Trees planted · N raindrops earned" (chỉ tính phiên thật, khớp với dòng ghi chú); vườn mẫu hiện cây đang lớn của chính nó và ẩn raindrop/streak thật; đang có phiên thì mở vườn mẫu vẫn thấy đồng hồ và End session; "Continue anyway" không hiện và không trừ raindrop trong 2 giây cuối của phiên; vườn đầy thì mỗi cây có vùng bấm riêng và dùng được bàn phím (Tab vào vườn, phím mũi tên chuyển cây).
+>
+> **0.3.5 (Improvement 1: Tab guard):** bản web cập nhật theo extension: "Continue anyway" mở **một khoảng nghỉ 5 phút chung** cho mọi trang trong danh sách (vẫn trừ cố định 1 raindrop), trong lúc Pause màn tạm dừng có **Resume focus** thay cho Continue anyway, và "End session early"/"Quit now" đổi thành **End session**. Riêng Tab guard (chặn cả tab đã mở sẵn khi chuyển tab) chỉ có trong extension; website không thể và không nên chạm vào tab khác. Vẫn chỉ dùng `localStorage`, CSP không đổi.
+>
 > **Đổi tên (19/11/2026):** app trước đây tên **Flow Tab**, nay là **QFlou**. Chỉ đổi tên hiển thị; key `localStorage` (`flowtab-web`, `flowtab-web-sample`) giữ nguyên để không mất dữ liệu, và tên thư mục của website cũng giữ nguyên.
 
-**QFlou web** là phiên bản website tĩnh của extension demo QFlou, dựa trên app focus **Flow** của Minh Quân. Mở thẳng trong trình duyệt là dùng được, không cần cài extension.
+**QFlou web** là phiên bản website tĩnh của extension demo QFlou, dựa trên case study Figma của app focus **Flow** (case study ghi là dự án chung của kwan & Lou, xem `assets/ASSETS.md`). Mở thẳng trong trình duyệt là dùng được, không cần cài extension.
 
 Ý tưởng chính: khu vườn sống. Mỗi phiên focus hoàn thành cho bạn **raindrops** (giọt mưa, đúng tên gọi trong case study). Gom đủ raindrops thì cây đang lớn nở hoa và được trồng vào vườn.
 
@@ -39,19 +45,19 @@ Hai cách mở lưu dữ liệu **riêng** với nhau, vì `file://` và `http:/
   - Nếu đồng hồ máy bị lùi, phiên được coi như vừa bắt đầu. Giao diện không bao giờ hiện số phút âm.
 - **Màn tạm dừng mô phỏng "Your garden is waiting".** Trong lúc focus, bấm **"Simulate a distraction"** để xem màn hình sẽ hiện ra thay cho một trang gây xao nhãng (lấy từ danh sách trang trong Settings).
   - **Back to focus:** không bị trừ gì.
-  - **Continue anyway (vòng 2):** mở **chỉ đúng trang đó trong 5 phút** (mô phỏng bằng một khung "trang giả", không tải gì cả), có đồng hồ đếm ngược. Hết 5 phút thì trang bị tạm dừng lại: nếu bạn đang ở "trang" đó, màn "Your garden is waiting." hiện lại kèm dòng "Your 5 minutes on X are up."; nếu không thì có một thông báo nhỏ.
+  - **Continue anyway (0.3.5):** mở **một khoảng nghỉ 5 phút chung cho mọi trang trong danh sách** (trước 0.3.5: chỉ đúng trang đó). Trang được mở mô phỏng bằng một khung "trang giả", không tải gì cả, có đồng hồ đếm ngược. Hết 5 phút thì mọi trang bị tạm dừng lại: nếu bạn đang ở trang giả thì màn tạm dừng hiện lại ("Your 5-minute break is up."), nếu không thì có một thông báo ngắn.
     - Mỗi lần bấm trừ **cố định 1 raindrop**, không tăng dần. Phiên hoàn thành vẫn nhận **ít nhất 1 raindrop**.
-    - Trang đang mở thì bấm lại không bị trừ thêm. Các trang đang mở hiện trong danh sách dưới đồng hồ, kèm thời gian còn lại và nút **Visit**.
+    - Trong lúc nghỉ, mọi trang đều mở nên nút "Simulate a distraction" tạm tắt; bấm lại không bị trừ thêm. Các trang đã mở hiện trong danh sách dưới đồng hồ, cùng một thời gian còn lại, kèm nút **Visit**.
     - Cửa sổ 5 phút không kéo dài quá giờ kết thúc của phiên.
-    - Cửa sổ 5 phút chạy theo giờ thật, kể cả khi phiên đang Pause.
+    - Khoảng nghỉ và Pause không chồng lên nhau: đang nghỉ thì chưa Pause được (đợi hết nghỉ), đang Pause thì không có Continue anyway.
 - **Pause 5 min (vòng 2).** Nút dưới đồng hồ khi đang focus.
   - **Mỗi phiên được pause 1 lần**, tối đa 5 phút (demo mode: 5 giây). Hết 5 phút thì phiên **tự chạy tiếp**. Bấm **Resume now** để chạy tiếp sớm; phần pause chưa dùng được trả lại.
   - **Thời gian pause không tính**: đồng hồ đứng yên, giờ kết thúc lùi lại đúng bằng thời gian đã pause, và luật 2/3 chỉ tính trên thời gian focus thật.
-  - Trong lúc pause, **các trang trong danh sách vẫn bị tạm dừng** (pause không phải là "giờ ra chơi" miễn phí). Continue anyway vẫn dùng được và vẫn trừ 1.
-  - Đang pause mà bấm "Quit now" thì phiên được tính theo thời gian focus trước lúc pause.
+  - Trong lúc pause, **các trang trong danh sách vẫn bị tạm dừng** (pause không phải là "giờ ra chơi" miễn phí). Từ 0.3.5 màn tạm dừng khi đó **ẩn Continue anyway** và nút chính đổi thành **Resume focus** (bấm là chạy tiếp phiên).
+  - Đang pause mà bấm "End session" thì phiên được tính theo thời gian focus trước lúc pause.
   - Reload trong lúc pause: vẫn đang pause, đồng hồ giữ nguyên. Đóng trang rồi quay lại sau giờ kết thúc mới (đã cộng 5 phút pause): phiên được tính hoàn thành, giống mọi phiên khác.
   - Sau khi dùng, nút đổi thành "Pause used". Lịch sử ghi thêm "· 1 pause". Nút này vẫn nhận focus bàn phím (`aria-disabled`), nên sau khi Resume, focus không bị rơi về đầu trang.
-  - **Đồng hồ máy bị lùi** (vá sau QC vòng 2):
+  - **Đồng hồ máy bị lùi** (vá sau vòng kiểm thử 2):
     - Nếu đồng hồ lùi về trước lúc bấm Pause, app không biết pause thật sự kéo dài bao lâu. Vì vậy pause bị huỷ và **trả lại lượt**: phiên giống hệt như chưa từng pause, giờ kết thúc không cộng 5 phút, và bạn có thể pause lại. Có thông báo "Your device clock moved back…".
     - Nếu đồng hồ đang lùi về trước lúc bắt đầu phiên, nút Pause từ chối (timer vốn đã đứng ở mốc bắt đầu) và không mất lượt.
     - Chip "Paused" không bao giờ hiện quá 05:00.
@@ -63,20 +69,19 @@ Hai cách mở lưu dữ liệu **riêng** với nhau, vì `file://` và `http:/
   | **Partial** | Dừng sớm sau khi đã focus được 2/3 thời gian (không tính lúc pause) | Nhận một nửa thưởng, trừ 1 raindrop cho mỗi lần Continue anyway, nên **có thể còn 0**. Cây không héo. Không tính vào streak. |
   | **Not completed** | Dừng trước 2/3 | Không nhận raindrop nào từ phiên này. Cây đang lớn héo thêm một mức (tối đa 3). |
 
-  Raindrops đã có và cây đã trồng **không bao giờ bị lấy lại**. Hộp "Wanna quit?" tự cập nhật nội dung từng giây, nên luôn khớp với kết quả nếu bấm "Quit now" ngay lúc đó.
+  Raindrops đã có và cây đã trồng **không bao giờ bị lấy lại**. Hộp "End this session?" tự cập nhật nội dung từng giây, nên luôn khớp với kết quả nếu bấm "Quit now" ngay lúc đó.
 - **Mở khoá cây:** cây lớn dần qua từng giai đoạn, nở hoa kèm pháo giấy, rồi được trồng vào vườn.
-- **My Journey:** streak hiện tại và streak dài nhất, tổng thời gian focus, số phiên hoàn thành, biểu đồ 7 ngày và lịch sử phiên. Có nút chuyển **Real · Demo** (thêm **Sample** khi đang mở vườn mẫu).
+- **My Journey:** streak hiện tại và streak dài nhất, tổng thời gian focus, số phiên hoàn thành, biểu đồ 7 ngày và lịch sử phiên. Từ 0.3.6 chỉ hiện **phiên thật**; phiên chạy ở Demo mode không được tính và có một dòng ghi chú số phiên bị bỏ ra. Nút chuyển **Real · Demo** bị ẩn (bật lại bằng `JOURNEY_MODE_SWITCH = true` trong `js/app.js`).
 - **Demo mode (1 phút = 1 giây)**, dùng để quay video hoặc thử nhanh cả vòng lặp.
   - Header hiện chip **DEMO** cạnh logo. Các tab không bị xê dịch khi bật hoặc tắt.
   - Pill streak đổi thành "demo streak". Streak thật được giữ riêng.
-- **Vườn mẫu (Sample garden), tách khỏi dữ liệu thật.**
-  - Vào Settings → **Open sample garden**. App hỏi xác nhận trước, rồi mở một vườn riêng gồm 4 cây, 26 raindrops và 15 phiên mẫu.
-  - Vườn mẫu nằm ở **key riêng** `flowtab-web-sample`. **Vườn, raindrops và lịch sử thật không bị đụng tới.**
-  - Phiên mẫu được đánh dấu `sample`, không bao giờ tính vào chế độ Real của My Journey hay vào streak thật.
-  - Khi đang mở vườn mẫu, mọi màn đều có banner tím. Bấm **Exit sample garden** (trên banner hoặc trong Settings) thì chỉ vườn mẫu bị xoá, vườn thật quay lại y như cũ.
+- **Vườn mẫu (Sample garden), chỉ để xem (0.3.6).**
+  - Bấm **See a sample garden** (dưới danh sách cây trong My Garden, hoặc trong Settings). Hiện 5 cây mẫu kèm banner tím và nút **Back to my garden**; ô focus bị ẩn.
+  - Vườn mẫu được dựng trong bộ nhớ của trang, **không đọc và không ghi gì vào `localStorage`**, không trộn với dữ liệu thật. Chuyển sang tab khác cũng tự đóng vườn mẫu.
+  - Key cũ `flowtab-web-sample` (do bản 0.3.5 trở về trước để lại) không còn được đọc; mỗi lần mở trang, 0.3.6 tự xoá **đúng key này** nếu còn. Dữ liệu thật `flowtab-web` và mọi key khác không bị đụng tới.
 - **Accessibility:**
   - Có skip link, `:focus-visible` rõ ràng, độ tương phản AA.
-  - Mọi nút và control đều có vùng bấm ≥ 44px. Cây trong vườn không còn là nút bấm chồng lên nhau mà là danh sách có tên, screen reader đọc được.
+  - Mọi nút và control đều có vùng bấm ≥ 44px (trừ cây trong vườn khi vườn đầy, xem phần giới hạn bên dưới). Cây trong vườn không còn là nút bấm chồng lên nhau mà là danh sách có tên, screen reader đọc được.
   - Timer dùng `role="timer"`. Mốc 2/3 được thông báo qua `role="status"`.
   - Hộp thoại dùng `<dialog>` gốc. Tôn trọng `prefers-reduced-motion`.
 - **Font tự đóng gói** (giấy phép OFL, xem `fonts/OFL.txt`): Darumadrop One cho tiêu đề, Fredoka cho số, Poppins cho nội dung.
@@ -84,16 +89,15 @@ Hai cách mở lưu dữ liệu **riêng** với nhau, vì `file://` và `http:/
 ## Dữ liệu, quyền riêng tư và bảo mật
 
 - **Chỉ là file tĩnh.** Không có backend, tài khoản, analytics hay tracking, và không có cookie.
-- **Không có request mạng nào ra ngoài.** Font, ảnh và SVG đều nằm sẵn trong thư mục, không dùng CDN. QA đã ghi lại mọi request: mở bằng `file://` thì tất cả đều là `file:`, mở qua http thì tất cả đều cùng origin.
+- **Không có request mạng nào ra ngoài.** Font, ảnh và SVG đều nằm sẵn trong thư mục, không dùng CDN. Bài kiểm tra tự động đã ghi lại mọi request: mở bằng `file://` thì tất cả đều là `file:`, mở qua http thì tất cả đều cùng origin.
 - **Không xin quyền trình duyệt nào.** Không dùng Notification, vị trí, camera hay clipboard, và không đọc lịch sử duyệt web.
-- **Lưu bằng `localStorage`**, chỉ trong trình duyệt này, với tối đa 2 key:
+- **Lưu bằng `localStorage`**, chỉ trong trình duyệt này, với 1 key:
   - `flowtab-web`: vườn thật và cài đặt.
-  - `flowtab-web-sample`: chỉ có khi đang mở vườn mẫu.
+  - (`flowtab-web-sample`: chỉ còn nếu bản 0.3.5 trở về trước để lại; 0.3.6 không đọc, không ghi, tự xoá key này khi mở trang.)
 
   App không dùng `sessionStorage`, IndexedDB hay cookie.
 - **Xoá dữ liệu:**
   - **Settings → Your data → Delete all data**, rồi xác nhận "Delete everything". Cả hai key đều bị xoá và `localStorage` trở về rỗng.
-  - Chỉ muốn bỏ vườn mẫu thì dùng **Exit sample garden**.
   - Cũng có thể xoá dữ liệu trang trong cài đặt của trình duyệt.
 - **Dữ liệu hỏng hoặc bị sửa tay.** Mọi field đều được kiểm tra lại:
   - mốc thời gian phải là ngày hợp lệ;
@@ -132,7 +136,7 @@ Hai cách mở lưu dữ liệu **riêng** với nhau, vì `file://` và `http:/
 | Mở như thế nào | Thay trang New Tab của Chrome | Mở `index.html` hoặc truy cập qua server |
 | Chặn trang | Thật: chuyển hướng bằng declarativeNetRequest, xin quyền riêng cho từng trang | **Mô phỏng** bằng nút "Simulate a distraction". Không chặn và không đọc trang nào |
 | Quyền | storage, alarms, declarativeNetRequest, notifications, optional host permissions | Không có |
-| Hẹn giờ | `chrome.alarms` chạy nền | Dựa vào thời điểm đã lưu. Phiên được chốt khi trang đang mở hoặc khi bạn mở lại trang |
+| Hẹn giờ | `chrome.alarms` chạy nền | Dựa vào thời điểm đã lưu. Phiên được kết thúc và lưu khi trang đang mở hoặc khi bạn mở lại trang |
 | Thông báo khi xong | Có | Không có (để khỏi xin quyền). Kết quả hiện khi bạn quay lại trang |
 | Lưu trữ | `chrome.storage.local` | `localStorage`, có chế độ chạy trong bộ nhớ khi không dùng được storage |
 | Dữ liệu mẫu | Ghi đè dữ liệu hiện tại | Vườn mẫu riêng, phải xác nhận trước, không đụng dữ liệu thật |
@@ -160,8 +164,15 @@ screenshots/       Ảnh chụp ở 1440 và 390px (không có trong zip)
 
 ## Giới hạn
 
+- **Vùng bấm của cây khi vườn đầy (số đo thật):** từ cây thứ 13, vùng bấm của mỗi cây là một ô lưới, rộng gấp khoảng 2,5 lần chiều cao, nên chiều cao hết trước. Vùng bấm nhỏ nhất, rộng × cao tính bằng CSS px (đo trong Chromium, bản 0.3.6):
+  - Màn hình rộng 390 px (điện thoại): 42,1 × 17 với 13 cây, 34,3 × 13,8 với 30 cây, 24,8 × 10 với 60, 18,6 × 7,5 với 100, 12,9 × 5,2 với 200, 4,3 × 1,7 với 2.000. Với 2.000 cây trên điện thoại, phần lớn cây không chạm trúng được nữa (chỉ 72/2.000 cây bấm trúng ở tâm vùng bấm).
+  - Cửa sổ 1280 × 800: 93,6 × 37,7 với 13 cây, 76,3 × 30,8 với 30, 64,8 × 26,1 với 40, 57,3 × 23,1 với 50, 55 × 22,2 với 60, 41,4 × 16,7 với 100, 28,6 × 11,5 với 200, 9,5 × 3,8 với 2.000.
+  - Như vậy vùng bấm thấp hơn 24 px từ 13 cây trên điện thoại và từ khoảng 50 cây ở 1280 × 800, rồi nhỏ dần khi vườn lớn thêm.
+  - Đến 12 cây thì chính cây là vùng bấm (nhỏ nhất 40,8 × 51 px ở màn 390 px), nhưng các cây cạnh nhau chồng lên nhau, nên một phần cây phía sau có thể bị cây phía trước che.
+  - Trên máy tính, mọi cây đều tới được bằng bàn phím (Tab vào vườn, rồi phím mũi tên, Home / End, Enter); vườn rất đầy thì dùng bàn phím dễ hơn.
+
 - **Không chặn trang thật.** Một website không thể và không nên chặn trang khác, nên màn tạm dừng và "trang mở 5 phút" của Continue anyway chỉ là mô phỏng (không tải trang nào).
-- **Đóng tab suốt phiên vẫn được tính Completed**, miễn là bạn quay lại sau giờ kết thúc. Lý do là web không chạy nền được, và cách này giống quyết định đã chốt cho extension ("đóng trình duyệt sau giờ kết thúc vẫn tính hoàn thành"). Nếu muốn đổi thì cần chủ sản phẩm quyết định.
+- **Đóng tab suốt phiên vẫn được tính Completed**, miễn là bạn quay lại sau giờ kết thúc. Lý do là web không chạy nền được, và cách này giống quy tắc của extension ("đóng trình duyệt sau giờ kết thúc vẫn tính hoàn thành").
 - **Không có thông báo hay âm thanh khi hết giờ.** Kết quả chỉ hiện khi trang đang mở hoặc khi bạn mở lại trang.
 - **Hẹn giờ dựa vào đồng hồ hệ thống.** Đổi giờ máy có thể làm sai thời gian của phiên, dù app không còn hiện số âm. Lùi giờ chỉ làm phiên dài thêm, và pause bị lùi giờ thì được trả lại lượt, nên không ai được lợi từ việc đổi giờ.
 - **Mỗi origin có dữ liệu riêng**, và xoá dữ liệu trình duyệt thì mất vườn. Không có backup hay đồng bộ giữa các máy.

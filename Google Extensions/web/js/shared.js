@@ -12,6 +12,9 @@
   // Round 2: "Continue anyway" opens only that (simulated) site for 5 focus minutes, then it is paused again.
   const CONTINUE_MINUTES = 5;
   const CONTINUE_COST = 1; // fixed cost per press, never escalates
+  // Q36-06: with less than this much real time left, "Continue anyway" is not offered and never charges (the break
+  // would end with the session before the site even opens).
+  const CONTINUE_MIN_LEFT_MS = 2000;
   // Round 2: one "Pause 5 min" per session; paused time doesn't count toward the session.
   const PAUSE_MINUTES = 5;
   const MAX_PAUSES = 1;
@@ -38,6 +41,25 @@
   const speciesFor = (n) => SPECIES[n % SPECIES.length];
   const speciesById = (id) => SPECIES.find((s) => s.id === id) || SPECIES[0];
   
+  /** 0.3.6 (My Garden, same as the extension): every species you can unlock, from the existing rules only. Species i
+      first grows as tree number i, so it needs costFor(i) raindrops; it is unlocked once a tree of it is planted. */
+  function unlockList(state) {
+    const garden = Array.isArray(state && state.garden) ? state.garden : [];
+    const next = state && typeof state.nextIndex === 'number' ? state.nextIndex : 0;
+    const growingId = speciesFor(next).id;
+    return SPECIES.map((sp, i) => {
+      const unlocked = garden.some((t) => t && t.species === sp.id);
+      return { id: sp.id, name: sp.name, need: costFor(i), unlocked, growing: !unlocked && sp.id === growingId };
+    });
+  }
+  /** 0.3.6: the view-only sample garden (5 trees). Built in memory each time it is shown; never saved anywhere. */
+  function sampleGarden(now) {
+    const t = typeof now === 'number' ? now : Date.now();
+    const ids = ['oak', 'pine', 'cherry', 'birch', 'jacaranda']; // the first five species, in the order the rules unlock them
+    const garden = ids.map((species, i) => ({ species, plantedAt: t - (ids.length - i) * 2 * 86400000 }));
+    return Object.assign(defaultState(), { garden, nextIndex: garden.length, drops: 12, totalDrops: 112 });
+  }
+
   function defaultState() {
     return {
       version: 1,
@@ -258,5 +280,5 @@
     const s = total % 60;
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   }
-  Object.assign(FT, { CONTINUE_MINUTES, CONTINUE_COST, PAUSE_MINUTES, MAX_PAUSES, sessionLength, pauseLength, continueLength, isPaused, pauseLeft, clockBeforePause, focusElapsed, focusFraction, openWindows, STORAGE_KEY, DURATIONS, PARTIAL_THRESHOLD, MAX_WILT, HISTORY_LIMIT, DEMO_SPEED, SPECIES, DEFAULT_SITES, rewardFor, partialRewardFor, costFor, speciesFor, speciesById, defaultState, normalizeState, dayKey, streaks, isPublicSuffix, normalizeDomain, fmtClock });
+  Object.assign(FT, { CONTINUE_MIN_LEFT_MS, unlockList, sampleGarden, CONTINUE_MINUTES, CONTINUE_COST, PAUSE_MINUTES, MAX_PAUSES, sessionLength, pauseLength, continueLength, isPaused, pauseLeft, clockBeforePause, focusElapsed, focusFraction, openWindows, STORAGE_KEY, DURATIONS, PARTIAL_THRESHOLD, MAX_WILT, HISTORY_LIMIT, DEMO_SPEED, SPECIES, DEFAULT_SITES, rewardFor, partialRewardFor, costFor, speciesFor, speciesById, defaultState, normalizeState, dayKey, streaks, isPublicSuffix, normalizeDomain, fmtClock });
 })();

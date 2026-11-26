@@ -13,7 +13,7 @@ Ngày 13/11/2026. Phạm vi: **chỉ website tĩnh** (thư mục website; trong 
 | P0-3 Header không xê dịch | Đã có. Các tab giữ nguyên vị trí khi bật/tắt demo ở 1440, 720 và 390px. Chip DEMO cạnh logo. |
 | P0-4 Giải thích trước khi xin quyền | **Bỏ qua trên web**: website không xin quyền nào. |
 | P0-5 Sửa README | README web cập nhật luật Continue anyway và Pause 5 min. |
-| Vườn demo riêng | **Không làm** (chưa được duyệt). Vườn mẫu riêng của vòng trước giữ nguyên. |
+| Vườn demo riêng | **Không làm** (ngoài phạm vi vòng này). Vườn mẫu riêng của vòng trước giữ nguyên. |
 
 ## Continue anyway = mở 5 phút, trừ cố định 1 raindrop
 
@@ -23,14 +23,14 @@ Ngày 13/11/2026. Phạm vi: **chỉ website tĩnh** (thư mục website; trong 
 - Bấm lại khi trang còn đang mở thì không bị trừ. Thẻ focus liệt kê các trang đang mở, thời gian còn lại và nút **Visit**.
 - Cửa sổ 5 phút không vượt quá giờ kết thúc của phiên. Nút "Simulate a distraction" bỏ qua các trang đang mở.
 
-## Pause 5 min: các quyết định thiết kế
+## Pause 5 min: cách hoạt động
 
 1. **Mỗi phiên pause 1 lần**, tối đa 5 phút (demo: 5 giây). Hết giờ thì phiên tự chạy tiếp. Nút sau đó đổi thành "Pause used".
 2. **Thời gian pause không tính.** Đồng hồ đứng yên, giờ kết thúc lùi đúng bằng thời gian pause. **Resume now** trả lại phần pause chưa dùng.
 3. **Luật 2/3 chỉ tính thời gian focus thật.** Hộp "Wanna quit?" ghi "(your pause doesn’t count)". Bấm Quit khi đang pause thì tính theo thời gian focus trước lúc pause.
 4. **Trong lúc pause các trang vẫn bị tạm dừng**, để pause không thành lối thoát miễn phí. Continue anyway vẫn dùng được và vẫn trừ 1.
 5. **Cửa sổ Continue chạy theo giờ thật**, không đứng yên khi pause.
-6. **Reload khi đang pause** thì vẫn đang pause, đồng hồ giữ nguyên. **Đóng trang** rồi quay lại sau giờ kết thúc mới thì phiên được tính hoàn thành. Cách này giữ đúng quyết định đóng trang vẫn tính hoàn thành đã chốt ở vòng trước (FTW-013).
+6. **Reload khi đang pause** thì vẫn đang pause, đồng hồ giữ nguyên. **Đóng trang** rồi quay lại sau giờ kết thúc mới thì phiên được tính hoàn thành. Cách này giữ đúng quy tắc đóng trang vẫn tính hoàn thành của vòng trước (FTW-013).
 7. Lịch sử ghi thêm "· 1 pause".
 8. Dữ liệu bị sửa tay đều được chặn lại: thời gian pause tối đa 5 phút, chỉ 1 lần; giờ của cửa sổ Continue không vượt quá giờ kết thúc phiên.
 
@@ -46,7 +46,7 @@ Không backend, không có request ra ngoài, CSP chặt (`script-src 'self'`, `
 - `index.html`, `css/app.css`: nút Pause/Resume, chip Paused, hộp thoại trang mô phỏng, nội dung luật mới.
 - `README.md`, `CHANGELOG-VONG-2.md` (mới).
 
-## QA
+## Kiểm tra
 
 `qa.py` (Playwright Chromium + axe): **259/259 PASS** (file 127, http 128, nostorage 4). Có 24 kiểm tra mới cho vòng 2 trong mỗi chế độ file và http. Không có lỗi CSP, mọi request đều nằm trong cùng origin, axe không báo vi phạm (kể cả ở các màn mới).
 
@@ -60,9 +60,9 @@ Không backend, không có request ra ngoài, CSP chặt (`script-src 'self'`, `
 
 Ảnh 01 đến 14 đã chụp lại.
 
-## Vá sau QC vòng 2 (13/11/2026)
+## Vá sau vòng kiểm thử 2 (13/11/2026)
 
-Sửa FTW2-001 đến FTW2-006 và phần còn lại của FTW-004. Chi tiết và cách kiểm tra nằm trong ghi chú sửa lỗi vòng 2 (để cùng báo cáo QA, không có trong gói này).
+Sửa FTW2-001 đến FTW2-006 và phần còn lại của FTW-004. Chi tiết và cách kiểm tra nằm trong ghi chú sửa lỗi riêng (không có trong gói này).
 
 - Focus bàn phím không còn rơi về đầu trang sau Resume now hoặc khi pause tự hết. "Pause used" dùng `aria-disabled`.
 - My Journey ở 320px không còn tràn ngang. Toast có tên miền dài thì xuống dòng và nằm gọn trong màn hình.
