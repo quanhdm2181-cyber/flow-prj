@@ -79,3 +79,8 @@ button.site__tag:hover { background: #FFE58A; }
 /* 0.3.2 (task 6): when the site is paused again after "Continue anyway". */
 .pause__close { margin-top: 14px; font-size: 14px; font-weight: 600; color: #3F4636; font-variant-numeric: tabular-nums; }
 .pause__close[hidden] { display: none; }
+/* 0.3.5: End session (a quiet text button) and its confirm step on the pause page */
+.pause__end { margin-top: 10px; text-align: center; }
+.end-rows { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 8px; text-align: left; }
+.end-rows li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 14px; border-radius: 12px; background: #F6F8EE; font-size: 14px; color: var(--ink); }
+.end-rows li b { font-weight: 700; white-space: nowrap; }

@@ -1,14 +1,19 @@
 // QFlou service worker. It never changes your garden: the New Tab page and the pause page run the session
 // engine (js/engine.js). This worker only reacts to the saved state:
 //  - keeps the declarativeNetRequest session rules in step with it (listed sites -> blocked.html while a focus
-//    session runs, except a site opened with "Continue anyway" for its 5 minutes),
-//  - wakes up when something changes by time (session end, a 5-minute window running out),
-//  - when a 5-minute window runs out, sends tabs still open on that site back to the pause page,
-//  - shows a countdown on the toolbar button (the open 5-minute window, otherwise the focus time left); the badge
-//    turns orange in the last 30 seconds of a 5-minute window,
-//  - if you turned notifications on (optional permission): one notification 30 seconds before a 5-minute window
-//    ends, and one when a session's time is up.
-// No network requests, no content scripts, no history. Only sites you allowed are ever touched.
+//    session runs, except during the shared 5-minute break that "Continue anyway" starts),
+//  - 0.3.5 Tab guard: when you switch to a tab (or a window) that already shows a listed site, and no break is
+//    running, that tab is sent to the pause page too (also during Pause). Without the "tabs" permission Chrome only
+//    shows this worker the address of tabs on sites you allowed, so other tabs, New Tab and chrome:// pages are
+//    never seen or touched,
+//  - wakes up when something changes by time (session end, the break running out),
+//  - when the break runs out, sends tabs still open on a listed site back to the pause page,
+//  - shows a countdown on the toolbar button (the break, otherwise the focus time left); the badge turns orange in
+//    the last 30 seconds of the break,
+//  - if you turned notifications on (optional permission): one gentle note the first time in a session you go to a
+//    listed site, one 30 seconds before the break ends, and one when a session's time is up.
+// No network requests, no content scripts, no history. Only sites you allowed are ever touched. No address and no
+// tab switch is ever stored; see the chrome.storage.session keys below.
 importScripts('js/shared.js');
 
 const KEY = FT.STORAGE_KEY;
@@ -94,7 +99,7 @@ async function doSync() {
   const existing = await chrome.declarativeNetRequest.getSessionRules();
   await applyRules(existing.map((r) => r.id), addRules);
 
-  // 2) 5-minute windows that just ran out: tabs still on that site go back to the pause page.
+  // 2) the shared break just ran out: tabs still on a listed site go back to the pause page.
   const seenObj = await chrome.storage.session.get(SEEN);
   const seen = new Set(seenObj[SEEN] || []);
   const open = active ? FT.openWindows(s, now) : [];
@@ -102,16 +107,22 @@ async function doSync() {
   if (open.length) await chrome.storage.session.set({ [SEEN]: open.map((a) => `${a.domain}@${a.until}`) });
   else if (seen.size) await chrome.storage.session.remove(SEEN); // nothing open: keep no note at all
   if (expired.length && chrome.notifications) chrome.notifications.clear(WARN_ID).catch(() => {});
-  for (const a of expired) {
-    if (!sites.includes(a.domain) || !(await hasAccess(a.domain))) continue;
-    let tabs = [];
-    // No "tabs" permission: tabs.query only matches (and shows the address of) sites you allowed.
-    try { tabs = await chrome.tabs.query({ url: FT.originsFor(a.domain) }); } catch (e) { tabs = []; }
-    for (const t of tabs) {
-      if (!t.url || !/^https?:/i.test(t.url)) continue;
-      chrome.tabs.update(t.id, { url: `${chrome.runtime.getURL('blocked.html')}?again=1#${t.url}` }).catch(() => {});
+  if (expired.length && !FT.breakFor(s, now)) {
+    for (const d of sites) {
+      if (!(await hasAccess(d))) continue;
+      let tabs = [];
+      // No "tabs" permission: tabs.query only matches (and shows the address of) sites you allowed.
+      try { tabs = await chrome.tabs.query({ url: FT.originsFor(d) }); } catch (e) { tabs = []; }
+      for (const t of tabs) {
+        if (!t.url || !/^https?:/i.test(t.url)) continue;
+        chrome.tabs.update(t.id, { url: `${chrome.runtime.getURL('blocked.html')}?again=1#${t.url}` }).catch(() => {});
+      }
     }
   }
+
+  // 2b) 0.3.5: outside a running session the Tab guard keeps no note at all.
+  if (!active) await chrome.storage.session.remove(['guardPrev', 'guardNotified']);
+  else await seedGuardPrev(sites);
 
   // 3) "Focus complete" notification, once per session. The session may already have been settled by an open
   //    QFlou tab (then lastEvent says it was completed just now).
@@ -167,10 +178,10 @@ async function updateBadge(s, open, now, active) {
       if (left <= WARN_MS && win.until < s.endsAt) {
         // 0.3.2: last 30 seconds: the badge turns orange (white text, 4.6:1) so the change is visible at a glance.
         color = '#C2410C'; textColor = '#FFFFFF';
-        title = `${FT.APP_NAME}: ${win.domain} pauses again in ${text} (at ${clockTime(win.until)})`;
+        title = `${FT.APP_NAME}: your sites pause again in ${text} (at ${clockTime(win.until)})`;
       } else {
         color = '#F0D96A'; textColor = '#4A3B00';
-        title = `${FT.APP_NAME}: ${win.domain} is open until ${clockTime(win.until)} (${text} left)`;
+        title = `${FT.APP_NAME}: break until ${clockTime(win.until)} (${text} left)`;
       }
       next = now + Math.max(200, l.step);
       if (left > WARN_MS) next = Math.min(next, win.until - WARN_MS);
@@ -235,8 +246,8 @@ async function notifyEnding(win) {
   chrome.notifications.create(WARN_ID, {
     type: 'basic',
     iconUrl: 'icons/icon128.png',
-    title: `${win.domain} pauses in ${secs} s`,
-    message: `Your 5 minutes end at ${clockTime(win.until)}. Then ${win.domain} is paused again until your focus ends.`,
+    title: `Your break ends in ${secs} s`,
+    message: `Your 5 minutes end at ${clockTime(win.until)}. Then your listed sites are paused again until your focus ends.`,
     priority: 1,
   }).catch(() => {});
 }
@@ -244,7 +255,8 @@ function listenToNotifications() {
   if (!chrome.notifications || listenToNotifications.done) return;
   listenToNotifications.done = true;
   chrome.notifications.onClicked.addListener((id) => {
-    chrome.tabs.create({ url: chrome.runtime.getURL('newtab.html') });
+    // 0.3.5: the Tab guard note only informs; clicking it just closes it.
+    if (id !== GUARD_NOTE_ID) chrome.tabs.create({ url: chrome.runtime.getURL('newtab.html') });
     chrome.notifications.clear(id);
   });
 }
@@ -273,8 +285,190 @@ chrome.runtime.onStartup.addListener(() => sync());
 chrome.runtime.onInstalled.addListener(() => sync());
 // Pages ask for a sync (and wait for it) before navigating, e.g. right after "Continue anyway".
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (sender.id !== chrome.runtime.id || !msg || msg.type !== 'sync') return false;
+  if (sender.id !== chrome.runtime.id || !msg) return false;
+  // 0.3.5: the pause page reports that you arrived on a listed site (for the one gentle note per session).
+  if (msg.type === 'guard-hit') { notifyGuard(msg.domain).then(() => sendResponse({ ok: true })); return true; }
+  if (msg.type !== 'sync') return false;
   sync().then(() => sendResponse({ ok: true }));
   return true;
+});
+
+// ---------- 0.3.5 Tab guard ----------
+// chrome.storage.session keys (memory only, gone when the browser closes; never a URL, never a list of switches):
+//   GUARD_PREV     one tab id: the last tab you were on that is not a listed site, so "Back to focus" can return to
+//                  it. Overwritten on each switch, kept only while a session runs.
+//   GUARD_NOTIFIED one session id: the session the gentle note was already shown for (at most once per session).
+const GUARD_PREV = 'guardPrev';
+const GUARD_NOTIFIED = 'guardNotified';
+const GUARD_NOTE_ID = 'flow-guard';
+const GUARD_GRACE_MS = 400; // don't react to a tab or a window you only pass through (Q35-001: windows too)
+const GUARD_MAX_ROUNDS = 20; // at most 20 grace times (8 s) for one check while you keep switching
+// Q35-001: the window Chrome last reported as focused (in memory only; -1 = no Chrome window focused). After a worker
+// restart it is unknown (null) and chrome.windows.getLastFocused() alone answers.
+let focusedWindow = null;
+// counts the switches that change what is in front: a tab switch in the focused window and focus
+// moving to a Chrome window (in memory only, nothing stored). A check that saw another switch looks again at what is
+// really in front: only the place you stay on for a whole grace time is paused.
+let switchSeq = 0;
+let lastRealWindow = null; // Q36-08: the last Chrome window that had focus (in memory only)
+const PAUSE_PAGE = chrome.runtime.getURL('blocked.html');
+
+/** The listed site a tab shows, or ''. Chrome only reveals the address of tabs on sites you allowed. */
+function listedSiteOf(url, sites) {
+  if (!url || !/^https?:\/\//i.test(url)) return ''; // New Tab, chrome://, extension pages: never touched
+  let host = '';
+  try { host = new URL(url).hostname.replace(/\.$/, ''); } catch (e) { return ''; }
+  return sites.filter((d) => FT.hostMatches(host, d)).sort((a, b) => b.length - a.length)[0] || '';
+}
+
+/** the tab that is really in front: the active tab of the Chrome window that really has focus, or null when no
+    Chrome window has focus (another app, DevTools). */
+async function focusedActiveTab() {
+  const w = await chrome.windows.getLastFocused({ populate: true }).catch(() => null);
+  if (!w || !w.focused || w.type !== 'normal') return null;
+  if (focusedWindow !== null && focusedWindow !== chrome.windows.WINDOW_ID_NONE && focusedWindow !== w.id) return null;
+  return (w.tabs || []).find((x) => x.active) || null;
+}
+
+/** a switch only counts when it changes what is in front: a tab activated in the focused window, or focus
+    moving to a Chrome window. Tabs activated or closed in a background window and "no window focused" (-1) don't. */
+async function inFocusedWindow(windowId) {
+  if (focusedWindow !== null && focusedWindow !== chrome.windows.WINDOW_ID_NONE) return focusedWindow === windowId;
+  const w = await chrome.windows.getLastFocused().catch(() => null);
+  return !!w && w.id === windowId && w.focused !== false;
+}
+
+const guarding = new Map(); // tab id -> checks running for it (in memory only), so a re-check isn't doubled
+async function guardTab(tabId, seq) {
+  if (typeof tabId !== 'number' || tabId < 0) return;
+  guarding.set(tabId, (guarding.get(tabId) || 0) + 1);
+  try { await guardTabNow(tabId, seq); } finally {
+    const n = (guarding.get(tabId) || 1) - 1;
+    if (n > 0) guarding.set(tabId, n); else guarding.delete(tabId);
+  }
+}
+function recheck(tabId) { if (!guarding.has(tabId)) guardTab(tabId, switchSeq).catch(() => {}); }
+
+async function guardTabNow(tabId, seq) {
+  if (seq === undefined) seq = switchSeq;
+  const { session: s, sites } = await readState();
+  const now = Date.now();
+  if (!s || now >= s.endsAt) { await chrome.storage.session.remove(GUARD_PREV); return; }
+  let tab;
+  try { tab = await chrome.tabs.get(tabId); } catch (e) { return; } // closed meanwhile
+  const url = tab.url || tab.pendingUrl || '';
+  const site = listedSiteOf(url, sites);
+  if (!site) {
+    // a tab that is not a listed site (address hidden, New Tab, your garden...): remember only its id
+    if (!url.startsWith(PAUSE_PAGE)) await chrome.storage.session.set({ [GUARD_PREV]: tabId });
+    return;
+  }
+  if (FT.breakFor(s, now) || !(await hasAccess(site))) return; // the break covers every listed site
+  let again;
+  for (let round = 0; ; round += 1) {
+    await new Promise((r) => setTimeout(r, GUARD_GRACE_MS));
+    // if anything switched during the grace time, don't just drop the check: look again at the tab that is
+    // really active in the window that is really focused now. Another tab: check that one (it may have come from an
+    // event that started no check of its own). This tab again: you may only be passing it once more, so it gets a
+    // full grace time of its own before it is paused.
+    if (seq !== switchSeq) {
+      const front = await focusedActiveTab();
+      if (!front) return; // no Chrome window has focus (another app, DevTools): nothing is shown, nothing to pause
+      if (front.id !== tabId) { recheck(front.id); return; }
+      if (round >= GUARD_MAX_ROUNDS) return; // switching non-stop: the next switch you stay on starts a new check
+      seq = switchSeq;
+      continue;
+    }
+    try { again = await chrome.tabs.get(tabId); } catch (e) { return; }
+    if (!again.active || listedSiteOf(again.url || again.pendingUrl || '', sites) !== site) return;
+    // Q35-001 / Q36-02: still in the focused window? Alt-Tab passing over a window, or ending up in another app or in a
+    // DevTools window (Chrome then reports "no Chrome window focused", -1), must not pause the tab. Once you come back
+    // to that window, Chrome reports its focus again and the tab is checked afresh.
+    // -1 alone is not proof (some systems report it spuriously), so then Chrome's own live "focused" flag settles it.
+    const NONE = chrome.windows.WINDOW_ID_NONE;
+    if (focusedWindow !== null && focusedWindow !== NONE && focusedWindow !== again.windowId) return;
+    const last = await chrome.windows.getLastFocused().catch(() => null);
+    if (last && last.id !== again.windowId) return;
+    if (focusedWindow === NONE && (!last || !last.focused)) return;
+    const fresh = await readState();
+    if (!fresh.session || Date.now() >= fresh.session.endsAt || FT.breakFor(fresh.session, Date.now())) return;
+    if (seq === switchSeq) break;
+    // a switch landed in the last few milliseconds: go round again (same rule as above)
+  }
+  const prev = (await chrome.storage.session.get(GUARD_PREV))[GUARD_PREV];
+  const from = typeof prev === 'number' && prev !== tabId ? `&from=${prev}` : '';
+  // The address only travels in the pause page's own #fragment, as with the redirect rule; it is never stored.
+  await chrome.tabs.update(tabId, { url: `${PAUSE_PAGE}?guard=1${from}#${again.url || again.pendingUrl}` }).catch(() => {});
+}
+
+/** A session usually starts from the garden tab, which is already active, so no switch has been seen yet: remember
+    the tab you are on now (one id, only if it is not a listed site) so "Back to focus" can return to it. */
+async function seedGuardPrev(sites) {
+  if ((await chrome.storage.session.get('guardPrev')).guardPrev !== undefined) return;
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
+  if (!tab || typeof tab.id !== 'number') return;
+  const url = tab.url || tab.pendingUrl || '';
+  if (listedSiteOf(url, sites) || url.startsWith(chrome.runtime.getURL('blocked.html'))) return;
+  await chrome.storage.session.set({ guardPrev: tab.id });
+}
+
+/** 0.3.5: one gentle note per session, the first time you go to a listed site, only if notifications
+    are already allowed. It only informs and costs nothing. */
+async function notifyGuard(domain) {
+  const { session: s, sites } = await readState();
+  const now = Date.now();
+  if (!s || now >= s.endsAt || FT.breakFor(s, now)) return;
+  const site = typeof domain === 'string' && sites.includes(domain) ? domain : '';
+  if (!site) return;
+  const allowed = await chrome.permissions.contains({ permissions: ['notifications'] }).catch(() => false);
+  if (!allowed || !chrome.notifications) return;
+  if ((await chrome.storage.session.get(GUARD_NOTIFIED))[GUARD_NOTIFIED] === s.id) return;
+  // Q35-007: never on top of the 30-second break warning. Nothing is marked, so the note can still come on a later visit.
+  const shown = await chrome.notifications.getAll().catch(() => ({}));
+  if (shown && shown[WARN_ID]) return;
+  await chrome.storage.session.set({ [GUARD_NOTIFIED]: s.id });
+  chrome.notifications.create(GUARD_NOTE_ID, {
+    type: 'basic',
+    iconUrl: 'icons/icon128.png',
+    title: 'Your garden is waiting',
+    message: `You’re heading to ${site}. ${FT.fmtClock(FT.focusLeft(s, now))} of focus left.`,
+    priority: 0,
+    silent: true,
+  }).catch(() => {});
+}
+
+/** Q36-08: switching windows, remember the tab you are leaving (the active tab of the window you were in, one id,
+    only if it is not a listed site), so "Back to focus" on the pause page can take you back to it. */
+async function rememberLeaving(windowId) {
+  if (typeof windowId !== 'number' || windowId < 0) return;
+  const { session: s, sites } = await readState();
+  if (!s || Date.now() >= s.endsAt) return;
+  const [tab] = await chrome.tabs.query({ active: true, windowId }).catch(() => []);
+  if (!tab || typeof tab.id !== 'number') return;
+  const url = tab.url || tab.pendingUrl || '';
+  if (listedSiteOf(url, sites) || url.startsWith(PAUSE_PAGE)) return;
+  await chrome.storage.session.set({ [GUARD_PREV]: tab.id });
+}
+
+chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
+  inFocusedWindow(windowId).then((front) => {
+    if (!front) return; // a tab switched in a background window changes nothing on screen
+    switchSeq += 1;
+    guardTab(tabId, switchSeq).catch(() => {});
+  }).catch(() => {});
+});
+chrome.windows.onFocusChanged.addListener((windowId) => {
+  const leaving = focusedWindow;
+  focusedWindow = windowId; // WINDOW_ID_NONE (-1) when no Chrome window is focused
+  // -1 is not a switch (Chrome also sends it right after windows.update and Tab Search); a check already
+  // running settles it with Chrome's live focus flag, and the next real focus event starts a new one.
+  if (windowId === chrome.windows.WINDOW_ID_NONE) return;
+  switchSeq += 1;
+  const seq = switchSeq;
+  // (-1 in between is common when Alt-Tabbing, so "leaving" is the last real Chrome window seen.)
+  const from = leaving === chrome.windows.WINDOW_ID_NONE || leaving === null ? lastRealWindow : leaving;
+  if (from !== null && from !== windowId) rememberLeaving(from).catch(() => {});
+  lastRealWindow = windowId;
+  chrome.tabs.query({ active: true, windowId }).then((t) => t[0] && guardTab(t[0].id, seq)).catch(() => {});
 });
 sync();

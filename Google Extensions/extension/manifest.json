@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "QFlou: Focus Garden & Site Blocker",
   "short_name": "QFlou",
-  "version": "0.3.4",
+  "version": "0.3.7",
   "description": "Your New Tab becomes a living garden. Focus to earn raindrops, grow trees, and gently pause the sites you choose. Local only.",
   "icons": {
     "16": "icons/icon16.png",

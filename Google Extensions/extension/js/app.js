@@ -176,44 +176,175 @@
     return { sp: FT.speciesFor(st.nextIndex), need: need, have: have, progress: progress, stage: FT.stageFor(progress) };
   }
 
+  // 0.3.6: the view-only sample garden. Built in memory (FT.sampleGarden), never saved; null = your own garden.
+  var sampleView = null;
+  function gardenState() { return sampleView || state; }
   function renderGarden() {
     renderTrees();
-    renderGrowing();
+    renderUnlocks();
+    renderGrowing(); // Q36-03: the sample shows its own growing tree, never yours
+  }
+
+  // 0.3.6: species art for the unlock list. Two pictures come from the Flow case study Figma file (see assets/ASSETS.md);
+  // species without a matching picture there keep the existing drawn art.
+  var UNLOCK_ART = { oak: 'assets/trees/oak.webp', pine: 'assets/trees/pine.webp' };
+  function renderUnlocks() {
+    var gs = gardenState();
+    var list = FT.unlockList(gs);
+    var key = (sampleView ? 'S:' : '') + list.map(function (u) { return u.id + (u.unlocked ? 1 : u.growing ? 2 : 0); }).join(',');
+    var ul = $('#unlockList');
+    if (ul.dataset.key === key) return;
+    ul.dataset.key = key;
+    ul.innerHTML = list.map(function (u) {
+      var st = u.unlocked ? 'unlocked' : u.growing ? 'growing' : 'locked';
+      var label = u.unlocked ? 'Unlocked' : u.growing ? 'Growing now' : 'Locked';
+      var art = UNLOCK_ART[u.id]
+        ? '<img src="' + UNLOCK_ART[u.id] + '" alt="" width="30" height="30" decoding="async">'
+        : FT.treeSVG(u.id);
+      return '<li class="tree-unlock is-' + st + '" data-species="' + esc(u.id) + '" data-state="' + st + '">'
+        + '<span class="tree-unlock__art" aria-hidden="true">' + art + '</span>'
+        + '<span><span class="tree-unlock__name">' + esc(u.name) + '</span>'
+        + '<span class="tree-unlock__meta">' + plural(u.need, 'raindrop') + ' · <span class="tree-unlock__state">' + label + '</span></span></span></li>';
+    }).join('');
+  }
+
+  /**
+   * 0.3.6: where each tree stands. Up to 12 trees use the hand-placed spots (as before). A fuller garden is laid
+   * out in rows on the island's grass and every tree shrinks just enough that all of them fit: no tree is hidden,
+   * none is dropped. The spot of the growing tree (front centre) stays free so it never covers a planted one.
+   */
+  function gardenLayout(n) {
+    if (n <= SLOTS.length) return SLOTS.slice(0, n);
+    var CX = 50, CY = 61.7, RX = 42.5, RY = 15.5; // the grass ellipse in % of the stage (island art: 800 x 345 at the bottom of 800 x 520)
+    function cells(p) {
+      var out = [];
+      var dy = p * 0.62; // rows in % of the stage height; columns p in % of its width
+      for (var y = CY - RY + dy / 2; y <= CY + RY; y += dy) {
+        var hw = RX * Math.sqrt(Math.max(0, 1 - Math.pow((y - CY) / RY, 2)));
+        var cols = Math.floor((2 * hw) / p);
+        if (cols < 1) continue;
+        var x0 = CX - ((cols - 1) * p) / 2;
+        for (var c = 0; c < cols; c += 1) {
+          var x = x0 + c * p;
+          if (Math.abs(x - 50) < 9 && y > 66) continue; // the growing tree stands here
+          out.push([x, y]);
+        }
+      }
+      return out;
+    }
+    var p = 12, cs = cells(p);
+    while (cs.length < n && p > 0.3) { p *= 0.96; cs = cells(p); }
+    var scale = Math.max(0.05, Math.min(0.72, (p * 1.35) / 19));
+    // Back rows first, so trees in front overlap the ones behind them (z-index follows the row too).
+    // (4th value, Q36-07: the grid step p, used to give every tree its own click area.)
+    return cs.slice(0, n).map(function (c) { return [Math.round(c[0] * 100) / 100, Math.round(c[1] * 100) / 100, Math.round(scale * 1000) / 1000, p]; });
   }
 
   function renderTrees() {
-    var garden = state.garden;
-    var key = garden.map(function (t) { return t.plantedAt; }).join(',');
+    var gs = gardenState();
+    var garden = gs.garden;
+    var key = (sampleView ? 'S:' : '') + garden.map(function (t) { return t.plantedAt; }).join(',');
     var newest = garden.reduce(function (m, t) { return Math.max(m, t.plantedAt); }, 0);
     if (lastPlantedSeen === null) lastPlantedSeen = pendingEvent() ? 0 : newest;
     if (key !== renderedGardenKey) {
       renderedGardenKey = key;
       var list = $('#trees');
+      // a re-render keeps the keyboard where it was (same tree, same Tab stop), when that tree is still there.
+      var had = document.activeElement && document.activeElement.closest ? document.activeElement.closest('#trees .tree') : null;
+      var stop = list.querySelector('.tree[tabindex="0"]');
+      var stopKey = stop ? stop.dataset.planted : null, focusKey = had ? had.dataset.planted : null;
       list.innerHTML = '';
-      garden.slice(0, SLOTS.length).forEach(function (tree, i) {
-        var x = SLOTS[i][0], y = SLOTS[i][1], scale = SLOTS[i][2];
+      var spots = gardenLayout(garden.length);
+      list.classList.toggle('is-compact', garden.length > SLOTS.length);
+      garden.forEach(function (tree, i) {
+        var x = spots[i][0], y = spots[i][1], scale = spots[i][2];
         var sp = FT.speciesById(tree.species);
         var li = document.createElement('li');
-        li.className = 'tree';
-        if (tree.plantedAt > lastPlantedSeen && !pendingEvent()) li.classList.add('is-new');
+        li.className = 'tree' + (garden.length > SLOTS.length ? ' is-compact' : '');
+        if (!sampleView && tree.plantedAt > lastPlantedSeen && !pendingEvent()) li.classList.add('is-new');
         li.style.cssText = 'left:' + x + '%;top:' + y + '%;--s:' + scale + ';z-index:' + Math.round(y) + ';--d:' + (-i * 0.9).toFixed(1) + 's';
         // FTW-008: trees are list items (name read by screen readers), not overlapping buttons.
         li.innerHTML = '<span class="tree__btn">' + FT.treeSVG(tree.species) + '</span>'
           + '<span class="sr-only">' + esc(sp.name) + ', planted ' + shortDate.format(tree.plantedAt) + '</span>'
-          + '<span class="tree__tip" aria-hidden="true">' + esc(sp.name) + '<small>Planted ' + shortDate.format(tree.plantedAt) + '</small></span>';
+          + '<span class="tree__tip" aria-hidden="true">' + esc(sp.name) + '<small>Planted ' + shortDate.format(tree.plantedAt) + '</small></span>'
+          + '<span class="tree__hit" aria-hidden="true"></span>';
+        // Q36-07: the click area is one grid cell wide (p % of the stage width) and one row tall (0.62 p % of the
+        // stage height, which is 520/800 of its width), in % of this tree's own box (19 % x scale wide, 1.25 x as tall).
+        if (spots[i][3]) {
+          var cellP = spots[i][3], treeW = 19 * scale;
+          li.querySelector('.tree__hit').style.cssText = '--hw:' + (cellP / treeW * 100 * 0.98).toFixed(2) + '%;--hh:' + ((cellP * 0.62 * 0.65) / (treeW * 1.25) * 100 * 0.98).toFixed(2) + '%';
+        }
+        li.dataset.planted = String(tree.plantedAt);
+        li.tabIndex = -1; // Q36-07: one Tab stop; arrow keys move between trees
         list.appendChild(li);
       });
-      if (!pendingEvent() && newest > lastPlantedSeen) lastPlantedSeen = newest;
+      var lis = list.querySelectorAll('.tree');
+      var keep = null;
+      for (var k = 0; k < lis.length; k += 1) if (lis[k].dataset.planted === stopKey) keep = lis[k];
+      if (!keep && lis.length) keep = lis[0];
+      if (keep) keep.tabIndex = 0;
+      if (had && keep) {
+        var same = null;
+        for (var m = 0; m < lis.length; m += 1) if (lis[m].dataset.planted === focusKey) same = lis[m];
+        if (same) { keep.tabIndex = -1; same.tabIndex = 0; keep = same; }
+        keep.focus();
+      }
+      if (!sampleView && !pendingEvent() && newest > lastPlantedSeen) lastPlantedSeen = newest;
     }
-    var more = garden.length - SLOTS.length;
-    $('#gardenSub').textContent = 'Home garden · ' + plural(garden.length, 'tree') + (more > 0 ? ' (' + more + ' resting beyond the island)' : '');
+    $('#trees').setAttribute('aria-label', (sampleView ? 'Sample garden: ' : 'Planted trees: ') + plural(garden.length, 'tree'));
   }
+  // 0.3.6: click (or tap) a tree to pin its name and planting date; click it again, elsewhere, or press Esc to hide.
+  function hideTreeTips(except) {
+    $$('#trees .tree.show-tip').forEach(function (li) { if (li !== except) { li.classList.remove('show-tip'); li.style.zIndex = li.dataset.z; } });
+  }
+  $('#trees').addEventListener('click', function (e) {
+    var li = e.target.closest('.tree');
+    if (!li) return;
+    hideTreeTips(li);
+    if (!li.dataset.z) li.dataset.z = li.style.zIndex;
+    var on = li.classList.toggle('show-tip');
+    li.style.zIndex = on ? '999' : li.dataset.z;
+  });
+  document.addEventListener('click', function (e) { if (!e.target.closest('#trees .tree')) hideTreeTips(null); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hideTreeTips(null); });
+  // Q36-07: keyboard. Tab reaches the garden once; arrow keys (and Home / End) move between trees, and the focused
+  // tree shows its name and planting date; Enter or Space pins it, like a click.
+  $('#trees').addEventListener('keydown', function (e) {
+    var li = e.target.closest && e.target.closest('.tree');
+    if (!li) return;
+    var all = $$('#trees .tree');
+    var i = all.indexOf(li), j = i;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') j = Math.min(all.length - 1, i + 1);
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') j = Math.max(0, i - 1);
+    else if (e.key === 'Home') j = 0;
+    else if (e.key === 'End') j = all.length - 1;
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); li.click(); return; }
+    else return;
+    e.preventDefault();
+    if (j === i) return;
+    hideTreeTips(null);
+    li.tabIndex = -1;
+    all[j].tabIndex = 0;
+    all[j].focus();
+  });
+
+  // 0.3.6: open / leave the sample garden. Nothing is read from or written to storage for it.
+  function showSample(on) {
+    sampleView = on ? FT.sampleGarden(Date.now()) : null;
+    document.body.classList.toggle('is-sample', !!on);
+    $('#sampleBanner').hidden = !on;
+    renderGarden();
+    if (on) $('#sampleBack').focus(); else $('#sampleBtn').focus();
+  }
+  $('#sampleBtn').addEventListener('click', function () { showSample(true); });
+  $('#sampleBack').addEventListener('click', function () { showSample(false); });
 
   function renderGrowing() {
-    var gp = growProgress(state);
+    var gs = gardenState(); // Q36-03: the sample garden's own sapling while the sample is open
+    var gp = growProgress(gs);
     var sp = gp.sp, need = gp.need, have = gp.have, progress = gp.progress, stage = gp.stage;
     var g = $('#growing');
-    g.className = 'growing wilt-' + state.wilt + (state.session ? ' is-watering' : '');
+    g.className = 'growing wilt-' + gs.wilt + (state.session && !sampleView ? ' is-watering' : '');
     var growKey = sp.id + '-' + stage;
     var label = FT.STAGE_NAMES[stage] + ' · ' + Math.round(progress * 100) + '%';
     if (g.dataset.key !== growKey) {
@@ -231,9 +362,9 @@
     meter.setAttribute('aria-valuenow', have);
     meter.setAttribute('aria-valuetext', have + ' of ' + need + ' raindrops');
     var growStateEl = $('#growState');
-    var firstOfKind = !state.garden.some(function (t) { return t.species === sp.id; });
-    if (state.wilt > 0) {
-      growStateEl.textContent = 'A little thirsty (wilt ' + state.wilt + '/' + FT.MAX_WILT + '). Complete a session to revive it.';
+    var firstOfKind = !gs.garden.some(function (t) { return t.species === sp.id; });
+    if (gs.wilt > 0) {
+      growStateEl.textContent = 'A little thirsty (wilt ' + gs.wilt + '/' + FT.MAX_WILT + '). Complete a session to revive it.';
       growStateEl.classList.add('is-wilted');
     } else {
       growStateEl.textContent = FT.STAGE_NAMES[stage] + ' · ' + plural(need - have, 'more raindrop', 'more raindrops') + ' to ' + (firstOfKind ? 'unlock a new species' : 'plant it');
@@ -259,6 +390,7 @@
 
   function renderFocus() {
     var s = state.session;
+    document.body.classList.toggle('in-session', !!s); // Q36-09: the focus card stays visible over the sample garden
     $('#focusIdle').hidden = !!s;
     $('#focusRun').hidden = !s;
     $('#rain').classList.toggle('is-on', !!s);
@@ -304,6 +436,8 @@
     var resumeHadFocus = !paused && document.activeElement === dom.resumeBtn;
     dom.pauseBtn.hidden = paused;
     dom.resumeBtn.hidden = !paused;
+    renderFsAgain(); // Q36-16
+    if ($('#fsDialog').open) fillFsDialog(); // Q36-06: "Continue anyway" goes away in the last 2 seconds
     // "Pause used" stays focusable (aria-disabled, not disabled) so focus never drops to the page.
     if (used) dom.pauseBtn.setAttribute('aria-disabled', 'true'); else dom.pauseBtn.removeAttribute('aria-disabled');
     if (resumeHadFocus) dom.pauseBtn.focus({ preventScroll: true });
@@ -312,18 +446,19 @@
     // 0.3.2 (Pause label): say before the press that pausing stops the clock, not the site pausing.
     var pn = paused
       ? 'Timer paused. Your sites stay paused, so this is a breather, not a break from focus.'
+      : FT.breakFor(s, now) ? FT.MSG.BREAK_FIRST + ' · Safe to close this tab. Your timer keeps going.'
       : (used ? 'Pause used' : '1 pause per session. Pausing stops the clock; your sites stay paused') + ' · Safe to close this tab. Your timer keeps going.';
     if (dom.pauseNote.textContent !== pn) dom.pauseNote.textContent = pn;
     var open = FT.openWindows(s, now);
     var list = dom.openSites;
     list.hidden = !open.length;
     open.forEach(function (a) {
+      // 0.3.5: one shared break for every listed site
       var li = list.querySelector('[data-site="' + a.domain + '"]');
       if (!li) {
         li = document.createElement('li');
         li.setAttribute('data-site', a.domain);
-        li.innerHTML = '<span><span class="os-name"></span> is open until <span class="os-at"></span> · <b class="os-left"></b> left</span><a class="btn btn--secondary btn--sm" href="https://' + esc(a.domain) + '/" target="_blank" rel="noopener noreferrer" data-visit="' + esc(a.domain) + '">Visit<span class="sr-only"> ' + esc(a.domain) + ' (opens a new tab)</span></a>';
-        li.querySelector('.os-name').textContent = a.domain;
+        li.innerHTML = '<span><span class="os-name">On a break</span>: your listed sites are open until <span class="os-at"></span> · <b class="os-left"></b> left</span>';
         list.appendChild(li);
       }
       li.querySelector('.os-left').textContent = clockFor(s, a.until - now);
@@ -343,8 +478,8 @@
       if (a.until > now) { seenWindows[k] = true; return; }
       if (!seenWindows[k]) return;
       delete seenWindows[k];
-      dom.timerStatus.textContent = a.domain + ' is paused again.';
-      toast('Your ' + FT.CONTINUE_MINUTES + ' minutes on ' + a.domain + ' are up. It’s paused again.');
+      dom.timerStatus.textContent = 'Your break is over. Your listed sites are paused again.';
+      toast('Your ' + FT.CONTINUE_MINUTES + '-minute break is up. Your listed sites are paused again.');
     });
   }
 
@@ -658,7 +793,7 @@
   /** Open the explainer. `pick` shows a checklist so you can ask for fewer sites. */
   function explainAccess(domains, pick) {
     if (!domains.length) return;
-    // 0.3.3 (FTX-009, decided after QC handoff): the explainer is shown whenever Chrome doesn't currently grant the
+    // 0.3.3 (FTX-009): the explainer is shown whenever Chrome doesn't currently grant the
     // site (chrome.permissions.contains is false), even if Chrome may grant it again without asking. Only a site that
     // already has permission skips it (see the site form).
     permAsked = domains;
@@ -777,8 +912,8 @@
       notifyOn = on;
       $('#notifyToggle').textContent = on ? 'Turn off notifications' : 'Turn on notifications';
       $('#notifyText').textContent = on
-        ? 'On. You’ll get a heads-up when a session ends while you’re in another tab.'
-        : 'Optional. A heads-up when a session ends while you’re in another tab.';
+        ? 'On. You’ll get a “Focus complete” note when a session ends while you’re in another tab, and a 30-second heads-up before a break ends.'
+        : 'Optional. A “Focus complete” note when a session ends while you’re in another tab, and a 30-second heads-up before a break ends.';
     });
   }
   function askNotify() {
@@ -953,6 +1088,9 @@
       renderSettings();
       showResult();
       setTitle(); // 0.3.2: every tab (also background ones) updates its title when the data changes
+      if (!state.session) { leaveFullscreen(); if ($('#fsDialog').open) $('#fsDialog').close(); } // 0.3.6
+      else if ($('#fsDialog').open) fillFsDialog(); // Q36-04: a break opened in another tab hides "Continue anyway" at once
+      renderFsAgain();
       renderFailed = false;
     } catch (err) {
       renderFailed = true;
@@ -965,6 +1103,7 @@
   function showView(name, focus) {
     var views = ['garden', 'journey', 'settings'];
     var v = views.indexOf(name) >= 0 ? name : 'garden';
+    if (v !== 'garden' && sampleView) { sampleView = null; document.body.classList.remove('is-sample'); $('#sampleBanner').hidden = true; renderGarden(); } // 0.3.6
     views.forEach(function (x) {
       var el = $('#view-' + x);
       var active = x === v;
@@ -1019,8 +1158,119 @@
     btn.disabled = true;
     var ok = run(function () { return E.start(selectedMinutes()); });
     btn.disabled = false;
-    if (ok) $('#giveUpBtn').focus();
+    if (ok) { $('#giveUpBtn').focus(); enterFullscreen(); }
   }
+
+  // ---------- 0.3.6: full-screen focus ----------
+  // Start asks for full screen from the click itself (a user gesture; no permission involved). If you leave full
+  // screen during the session (Esc, F11, switching tabs...), the same choices as the pause page appear. Leaving full
+  // screen costs nothing by itself; only "Continue anyway" costs, exactly as on the pause page. When the session ends
+  // (completed, ended, or ended in another tab) this tab leaves full screen on its own, without asking.
+  var fs = { mine: false, leaving: false };
+  var FS_REFUSED = 'Full screen isn’t available here. Your session runs as usual.';
+  function canFullscreen() { return !!(document.fullscreenEnabled && document.documentElement.requestFullscreen); }
+  function enterFullscreen() {
+    if (document.fullscreenElement) return;
+    // Q36-16: say so also when full screen is switched off for this page or the call fails straight away.
+    if (!canFullscreen()) { if (state.session) toast(FS_REFUSED); return; }
+    try {
+      document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(function () {
+        fs.mine = true;
+        if (!state.session) leaveFullscreen(); // the session ended while Chrome was switching
+        renderFsAgain();
+      }, function () {
+        fs.mine = false;
+        if (state.session) toast(FS_REFUSED);
+      });
+    } catch (e) { fs.mine = false; if (state.session) toast(FS_REFUSED); }
+  }
+  // Q36-16: while a session runs outside full screen (after "Continue anyway", "Stay paused", a refused request...),
+  // the focus card offers a way back in. It is a click, so Chrome allows it.
+  function renderFsAgain() {
+    var el = $('#fsAgain');
+    var show = !!state.session && Date.now() < state.session.endsAt && !document.fullscreenElement;
+    if (el.hidden === !show) return;
+    el.hidden = !show;
+  }
+  $('#fsBtn').addEventListener('click', function () { enterFullscreen(); });
+  function leaveFullscreen() {
+    if (!document.fullscreenElement || !fs.mine) return;
+    fs.leaving = true;
+    document.exitFullscreen().catch(function () { fs.leaving = false; });
+  }
+  function fsText() {
+    var s = state.session, now = Date.now();
+    if (FT.isPaused(s, now)) return 'Your timer is on hold. Resume focus to go back to full screen, or stay paused.';
+    var br = FT.breakFor(s, now);
+    if (br) return 'Your 5-minute break is running until ' + atTime(br.until) + ', so leaving full screen costs nothing. Go back to full screen when you’re ready.';
+    var free = FT.continueIsFree(s);
+    return 'Leaving full screen costs nothing by itself. “Continue anyway” starts one ' + FT.CONTINUE_MINUTES + '-minute break for all your listed sites and '
+      + (free ? 'costs nothing more (this session is at its minimum).' : 'costs 1 raindrop.') + ' Back to focus returns to full screen.';
+  }
+  // Q36-04/05/06: "Continue anyway" is offered only when it would really start a break: not while paused, not
+  // during a break (also one opened in another tab meanwhile), not with an empty site list, not in the last 2 seconds.
+  function fsCanContinue(s, now) {
+    return !!s && now < s.endsAt - FT.CONTINUE_MIN_LEFT_MS && !FT.isPaused(s, now) && !FT.breakFor(s, now) && state.settings.sites.length > 0;
+  }
+  function fillFsDialog() {
+    var s = state.session, now = Date.now();
+    var paused = FT.isPaused(s, now);
+    var txt = fsText();
+    if (!paused && !FT.breakFor(s, now) && !fsCanContinue(s, now)) {
+      txt = state.settings.sites.length ? 'Leaving full screen costs nothing. Your focus is about to end. Back to focus returns to full screen.'
+        : 'Leaving full screen costs nothing. Your distraction list is empty, so there is nothing to open. Back to focus returns to full screen.';
+    }
+    if ($('#fsText').textContent !== txt) $('#fsText').textContent = txt;
+    $('#fsBack').textContent = paused ? 'Resume focus' : 'Back to focus';
+    var hideC = !fsCanContinue(s, now);
+    if (hideC && document.activeElement === $('#fsContinue')) $('#fsBack').focus();
+    $('#fsContinue').hidden = hideC;
+    $('#fsStay').hidden = !paused;
+  }
+  function showFsDialog() {
+    var s = state.session, now = Date.now();
+    if (!s || now >= s.endsAt) return;
+    fillFsDialog();
+    var d = $('#fsDialog');
+    if (!d.open) d.showModal();
+    $('#fsBack').focus();
+  }
+  document.addEventListener('fullscreenchange', function () {
+    renderFsAgain();
+    if (document.fullscreenElement) return;
+    var wasMine = fs.mine, programmatic = fs.leaving;
+    fs.mine = false; fs.leaving = false;
+    if (!wasMine || programmatic) return;
+    if (state.session && !dom.giveUpDialog.open && !dom.resultDialog.open) showFsDialog();
+  });
+  $('#fsBack').addEventListener('click', function () {
+    $('#fsDialog').close();
+    var s = state.session;
+    if (!s) return;
+    if (FT.isPaused(s, Date.now()) && !run(E.resume)) return;
+    enterFullscreen(); // still inside this click, so Chrome allows it
+  });
+  $('#fsContinue').addEventListener('click', function () {
+    $('#fsDialog').close();
+    var s0 = state.session;
+    if (!s0) return;
+    var wasFree = FT.continueIsFree(s0), before = s0.distractions, hadBreak = !!FT.breakFor(s0, Date.now());
+    if (!run(function () { return E.distraction(); })) return;
+    var s1 = state.session;
+    var br = s1 && FT.breakFor(s1, Date.now());
+    // Q36-04: the toast says what really happened (read back from the saved session), never a raindrop that wasn't taken.
+    var charged = !!s1 && s1.distractions > before;
+    if (!br) { toast('No break started and no raindrop taken.'); return; }
+    var until = ' until ' + atTime(br.until) + '.';
+    toast(hadBreak || (!charged && !wasFree) ? 'A ' + FT.CONTINUE_MINUTES + '-minute break is already running' + until + ' No raindrop taken.'
+      : (charged && !wasFree ? 'One raindrop evaporated. ' : 'No raindrop lost (this session is at its minimum). ') + 'Your ' + FT.CONTINUE_MINUTES + '-minute break runs' + until + ' “Back to full screen” is on the focus card.');
+  });
+  $('#fsEnd').addEventListener('click', function () {
+    $('#fsDialog').close();
+    if (!state.session) return;
+    dom.giveUpText.textContent = giveUpText();
+    dom.giveUpDialog.showModal();
+  });
   $('#startBtn').addEventListener('click', function () {
     // UX-03: the first Start with sites that can't be paused yet explains Chrome's question first (once).
     if (!prefs.permAsked && missingSites().length) {
@@ -1034,7 +1284,7 @@
   $('#streakPill').addEventListener('blur', function () { $('#streakPill').classList.remove('show-tip'); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') $('#streakPill').classList.remove('show-tip'); });
 
-  // FTW-012: the text is recomputed every tick while the dialog is open, so it always matches what "Quit now" will do.
+  // FTW-012: the text is recomputed every tick while the dialog is open, so it always matches what "End session" will do.
   function giveUpText() {
     var s = state.session;
     if (!s) return '';
@@ -1046,15 +1296,15 @@
     var pausedNote = FT.isPaused(s, now) ? ' (your pause doesn’t count)' : '';
     if (r.passed) {
       return r.early > 0
-        ? 'You’re past ' + FT.PARTIAL_LABEL + ' of this session, so quitting now keeps +' + plural(r.early, 'raindrop') + ' and your tree won’t wilt. It will be logged as ended after ' + FT.PARTIAL_LABEL + ', not completed, and won’t count toward your streak.'
-        : 'You’re past ' + FT.PARTIAL_LABEL + ' of this session, so your tree won’t wilt. Your “Continue anyway” choices used up what an early stop earns, so quitting now earns no raindrops. It will be logged as ended after ' + FT.PARTIAL_LABEL + ', not completed.';
+        ? 'You’re past ' + FT.PARTIAL_LABEL + ' of this session, so ending now keeps +' + plural(r.early, 'raindrop') + ' and your tree won’t wilt. It will be logged as ended after ' + FT.PARTIAL_LABEL + ', not completed, and won’t count toward your streak.'
+        : 'You’re past ' + FT.PARTIAL_LABEL + ' of this session, so your tree won’t wilt. Your “Continue anyway” choices used up what an early stop earns, so ending now earns no raindrops. It will be logged as ended after ' + FT.PARTIAL_LABEL + ', not completed.';
     }
     var mark = ' (until the clock shows ' + FT.fmtClock(r.markLeftMs) + ' left)';
     if (!r.wiltIfStopNow) { // 0.3.3: the seed is at 0%, so there's nothing to wilt
-      return 'You’re ' + done + ' of ' + plural(s.minutes, 'minute') + ' in' + pausedNote + '. Quitting now counts as not completed: no raindrops from this session. Your seed hasn’t started growing yet, so nothing wilts. '
+      return 'You’re ' + done + ' of ' + plural(s.minutes, 'minute') + ' in' + pausedNote + '. Ending now counts as not completed: no raindrops from this session. Your seed hasn’t started growing yet, so nothing wilts. '
         + (r.early > 0 ? 'Focus ' + fmtLeft(r.toMarkMs) + ' longer' + mark + ' to keep +' + plural(r.early, 'raindrop') + ' instead.' : '');
     }
-    return 'You’re ' + done + ' of ' + plural(s.minutes, 'minute') + ' in' + pausedNote + '. Quitting now counts as not completed: no raindrops from this session and your growing tree wilts a little (it recovers after your next completed session). Raindrops you already have and your garden stay safe. '
+    return 'You’re ' + done + ' of ' + plural(s.minutes, 'minute') + ' in' + pausedNote + '. Ending now counts as not completed: no raindrops from this session and your growing tree wilts a little (it recovers after your next completed session). Raindrops you already have and your garden stay safe. '
       + (r.early > 0
         ? 'Focus ' + fmtLeft(r.toMarkMs) + ' longer' + mark + ' to keep +' + plural(r.early, 'raindrop') + ' instead.'
         : 'Focus ' + fmtLeft(r.toMarkMs) + ' longer' + mark + ' and your tree won’t wilt.');

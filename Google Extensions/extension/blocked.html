@@ -42,7 +42,19 @@
       <button class="btn btn--primary btn--xl" id="openSite" type="button" hidden>Open this site</button>
     </div>
     <p class="pause__close" id="closeAt" hidden></p>
-    <p class="pause__note" id="note">A gentle pause, not a wall. Each “Continue anyway” opens this site for 5 minutes and costs 1 raindrop.</p>
+    <p class="pause__note" id="note">A gentle pause, not a wall. “Continue anyway” starts one 5-minute break for all your listed sites and costs 1 raindrop.</p>
+    <p class="pause__end"><button class="link-btn" id="endSession" type="button">End session</button></p>
+  </main>
+  <main class="pause card" id="endConfirm" aria-labelledby="endTitle" hidden>
+    <p class="eyebrow">End this session now?</p>
+    <h1 class="pause__title display" id="endTitle" tabindex="-1">Wrap up here?</h1>
+    <p class="pause__text" id="endLead"></p>
+    <ul class="end-rows" id="endRows"></ul>
+    <div class="pause__actions">
+      <button class="btn btn--primary btn--xl" id="keepFocusing" type="button">Keep focusing</button>
+      <button class="btn btn--ghost" id="confirmEnd" type="button">End session</button>
+    </div>
+    <p class="pause__note">Ending is always okay. Your garden keeps everything you already earned.</p>
     <p class="sr-only" role="status" id="status"></p>
   </main>
   <noscript><p class="noscript">QFlou needs JavaScript to run. Nothing is sent anywhere; everything stays in this browser.</p></noscript>

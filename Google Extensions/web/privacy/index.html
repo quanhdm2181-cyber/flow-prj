@@ -14,7 +14,7 @@
 <main>
 <div class="card">
   <h1>QFlou: Privacy Policy</h1>
-  <p class="meta">Chrome extension by Minh Quan · Applies to version 0.3.6 and later (called Flow Tab up to 0.3.3) · Last updated: 26 November 2026</p>
+  <p class="meta">Chrome extension by Minh Quan · Applies to version 0.3.7 and later (called Flow Tab up to 0.3.3) · Last updated: 27 November 2026</p>
 
   <p class="summary"><strong>In short:</strong> QFlou keeps everything on your own computer. It has no server and no account. It uses no analytics, ads or tracking, and it does not collect, sell or share any personal data.</p>
 
@@ -24,21 +24,24 @@
   <h2>Data QFlou stores, and where</h2>
   <p>All data is stored locally in your browser using Chrome's extension storage (<code>chrome.storage.local</code>) on your computer. It is never sent to the developer or anyone else.</p>
   <table>
-    <tr><th>Your site list</th><td>The domain names you add, such as <code>youtube.com</code>. No full web addresses.</td></tr>
-    <tr><th>Settings</th><td>Your chosen session length and a few on/off choices (since 0.3.6 also whether you want the “Focus complete” note when your tree has grown).</td></tr>
+    <tr><th>Your site list</th><td>Only the domain names you type into your list, such as <code>youtube.com</code>, saved in <code>chrome.storage.local</code>. No full web addresses and no browsing history.</td></tr>
+    <tr><th>Settings</th><td>Your chosen session length and a few on/off choices.</td></tr>
     <tr><th>Garden and session results</th><td>Trees, raindrops, and past sessions: length, start and end time, focused minutes, result, raindrops earned, how many times “Continue anyway” was used, and whether Pause was used.</td></tr>
     <tr><th>The session that is running</th><td>Its start and end time, the pause, and the end time of the shared 5-minute “Continue anyway” break, if one is running. No address is saved.</td></tr>
     <tr><th>Backup before an import</th><td>Only if you use “Import data”: your previous data, kept in Chrome on your computer under the name <code>flowtab-backup</code> until your next import or until you delete all data. “Restore previous data” swaps it with your current data, so a restore can be undone.</td></tr>
-    <tr><th>Temporary working notes</th><td>Kept in memory only (<code>chrome.storage.session</code>) and cleared when Chrome closes: whether the 5-minute “Continue anyway” break is open, the last session a notification was shown for, the last break that got its 30-second heads-up, the session the gentle “Your garden is waiting” note was shown for (so it appears at most once), the id of the last tab you were on that is not a listed site (only a tab id, never an address; used by “Back to focus” and removed when the session ends), and (only if Chrome refuses a pause rule) which listed sites could not be paused.</td></tr>
+    <tr><th>Temporary working notes</th><td>Kept in memory only (<code>chrome.storage.session</code>) and cleared when Chrome closes: whether the 5-minute “Continue anyway” break is open, the last session a notification was shown for, the last break that got its 30-second heads-up, the session the gentle “Your garden is waiting” note was shown for (so it appears at most once), <code>guardPrev</code>: the id of the last tab you were on that is not a listed site (only a tab id, a number, never an address; used by “Back to focus”; removed when the session ends, or cleared when the browser closes), and (only if Chrome refuses a pause rule) which listed sites could not be paused.</td></tr>
   </table>
 
+  <h2>Sample garden</h2>
+  <p>“See a sample garden” shows a view-only garden built in the page's memory. It does not read or change your real data and is never saved. Since 0.3.7, trees you have not unlocked yet are drawn as dark silhouettes in “Trees to unlock”; that is only how the page draws them, and nothing new is stored.</p>
+
   <h2>Exporting and importing your data</h2>
-  <p>In Settings, “Export data” saves your site list, settings, garden and session results as a file on your computer (a normal download; nothing is uploaded). “Import data” reads such a file on your computer, checks it, shows what is in it, and replaces your data only if you confirm. Your previous data is saved first as a local backup (<code>flowtab-backup</code>), which “Restore previous data” can bring back. After an import or a restore, sites that are no longer on your list give their permission back to Chrome. The file never passes through any server; where you keep or share it is up to you.</p>
+  <p>In Settings, “Export data” saves your site list, settings, garden and session results as a file on your computer (a normal download; nothing is uploaded). The file is a <code>flowtab-export</code> JSON file. “Import data” reads such a file on your computer (files over 5 MB are refused), checks it, shows what is in it, and replaces your data only if you confirm. Your previous data is saved first as a local backup (<code>flowtab-backup</code>), which “Restore previous data” can bring back; a restore swaps the backup and your current data, so it can be undone. After Replace or Restore, sites that are no longer on your list give their site permission back to Chrome. The file never passes through any server; where you keep or share it is up to you.</p>
 
   <h2>How QFlou touches your tabs</h2>
   <ul>
     <li><strong>The address you tried to open</strong> is passed to the pause page in that page's own address (the part after <code>#</code>). That way “Continue anyway” can take you back to it. It is never saved or sent anywhere.</li>
-    <li><strong>Tab guard:</strong> during a focus session, when you switch to a tab or a window that shows a site on your list (also one opened before the session), QFlou sends that tab to the pause page, unless a break is running. Chrome only tells QFlou the address of tabs on sites you allowed, because it has no general access to your tabs. Other tabs, New Tab and <code>chrome://</code> pages are never touched. QFlou does not save the address and does not record which tabs you switch between.</li>
+    <li><strong>Tab guard:</strong> during a focus session, when you switch to a tab or a window that shows a site on your list (also one opened before the session), QFlou sends that tab to the pause page, unless a break is running. Chrome only tells QFlou the address of tabs on sites you allowed, because it has no general access to your tabs. Other tabs, New Tab and <code>chrome://</code> pages are never touched. QFlou does not save the address and does not record which tabs you switch between: no addresses, no browsing history.</li>
     <li><strong>When the 5-minute “Continue anyway” break ends</strong>, QFlou looks for tabs that are still on a listed site and sends them back to the pause page. It can only find tabs on sites you allowed. Nothing about those tabs is stored.</li>
   </ul>
 
@@ -48,17 +51,21 @@
     <li>Anything you type on websites, passwords, cookies or form data.</li>
     <li>Names, email addresses, identifiers, location, usage analytics or crash reports.</li>
   </ul>
-  <p>QFlou makes no network requests and loads no remote code. Its security policy blocks network connections from its own pages.</p>
+  <p>QFlou makes no network requests and loads no remote code. Its security policy (<code>connect-src 'none'</code>) blocks network connections from its own pages. All artwork and fonts are bundled with QFlou, including the two tree pictures from the Flow case study (credited to kwan &amp; Lou); nothing is fetched at runtime.</p>
 
   <h2>Permissions and why they are needed</h2>
+  <p>QFlou asks only for what it needs, and version 0.3.7 adds no new permission.</p>
   <table>
     <tr><th>Storage</th><td>To save the data listed above on your computer.</td></tr>
     <tr><th>Alarms</th><td>To end a focus session, a pause, or the 5-minute “Continue anyway” break on time.</td></tr>
     <tr><th>Declarative Net Request (with host access)</th><td>To show QFlou's pause page instead of a site on your list, only during a focus session, and only on sites you allowed.</td></tr>
     <tr><th>Site access (optional, per site)</th><td>Nothing is granted at install. QFlou asks for access to each site on your list, one by one, with an explanation first. Chrome calls this “read and change your data” on that site; QFlou only uses it to show its pause page there. Removing a site, or using “Delete all data”, gives the access back.</td></tr>
-    <tr><th>Notifications (optional)</th><td>Off unless you turn it on: one notification when a focus session ends while you are in another tab (you can switch just this one off in Settings), one heads-up about 30 seconds before the 5-minute “Continue anyway” break ends, and one gentle note per session the first time you go to a listed site (never while the 30-second heads-up is showing).</td></tr>
+    <tr><th>Notifications (optional)</th><td>Off unless you turn it on: one notification when a focus session ends while you are in another tab, one heads-up about 30 seconds before the 5-minute “Continue anyway” break ends, and one gentle note per session the first time you go to a listed site (never while the 30-second heads-up is showing). When notifications are allowed, the “Focus complete” note and the 30-second heads-up both come.</td></tr>
     <tr><th>Pause page made loadable for redirects</th><td>The extension's pause page is declared “web accessible” so Chrome can show it in place of a paused site. This does not give QFlou access to read or change any page, and websites cannot use it to detect QFlou.</td></tr>
   </table>
+
+  <h2>The QFlou website demo</h2>
+  <p>The QFlou website is a static demo of the same app. It keeps its data in your browser's <code>localStorage</code> under one key, <code>flowtab-web</code>, and has no server, no account, no analytics and no network requests (<code>connect-src 'none'</code>). Its sample garden is view only; the old <code>flowtab-web-sample</code> key left by version 0.3.5 and older is deleted automatically when the page loads. The website has no export or import and cannot pause real sites. Settings → Delete all data removes <code>flowtab-web</code> (and the old sample key, if it is still there).</p>
 
   <h2>How long data is kept</h2>
   <ul>

@@ -399,8 +399,13 @@ main { position: relative; z-index: 1; padding: 0 36px 40px; }
 .tree-unlock__state { font-weight: 600; }
 .tree-unlock.is-unlocked { border-color: var(--green); background: var(--lime-soft); }
 .tree-unlock.is-unlocked .tree-unlock__state { color: var(--green-strong); }
-.tree-unlock.is-locked .tree-unlock__art { filter: grayscale(1) opacity(.55); }
-.tree-unlock.is-growing { border-color: #6FB7F0; }
+.tree-unlock.is-locked { background: #F4F5EF; border-style: dashed; border-color: #AEB59C; }
+/* 0.3.7: a locked tree is a dark silhouette of its own picture (same shape, colours hidden), for both the bundled
+   pictures and the drawn trees; its ground shadow is left out so only the tree shape shows. */
+.tree-unlock.is-locked .tree-unlock__art { filter: brightness(0) opacity(.82); }
+.tree-unlock.is-locked .tree-svg > ellipse { display: none; }
+.tree-unlock.is-locked .tree-unlock__state { color: #3F4338; }
+.tree-unlock.is-growing { border-color: #6FB7F0; background: #EAF4FD; } /* 0.3.7: growing now keeps full colour, on a soft blue chip */
 .tree-unlock.is-growing .tree-unlock__state { color: #22609B; }
 .unlocks__sample { font-size: 13px; }
 /* ---------- 0.3.6: view-only sample garden (banner style from 0.3.5) ---------- */

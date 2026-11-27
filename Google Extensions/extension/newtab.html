@@ -68,7 +68,15 @@
       <div class="garden">
         <div class="garden__head">
           <h1 id="gardenTitle" class="display">My Garden</h1>
-          <p class="garden__sub" id="gardenSub">Home garden</p>
+          <div class="unlocks" id="unlocks">
+            <h2 class="unlocks__title" id="unlocksTitle">Trees to unlock</h2>
+            <ul class="unlock-list" id="unlockList" aria-labelledby="unlocksTitle"></ul>
+            <button class="link-btn unlocks__sample" id="sampleBtn" type="button">See a sample garden</button>
+          </div>
+        </div>
+        <div class="sample-banner" id="sampleBanner" role="status" hidden>
+          <p><strong>Sample garden</strong> · view only. These 5 made-up trees aren’t saved anywhere; your own garden, raindrops and journey are untouched.</p>
+          <button class="btn btn--secondary btn--sm" id="sampleBack" type="button">Back to my garden</button>
         </div>
         <div class="stage" id="stage">
           <div class="stage__island" id="island"></div>
@@ -132,12 +140,13 @@
             <li><span class="run-facts__k">Reward waiting</span><span class="run-facts__v" id="runReward">+4 raindrops</span></li>
             <li><span class="run-facts__k">Distractions</span><span class="run-facts__v" id="runDistractions">0</span></li>
           </ul>
-          <ul class="open-sites" id="openSites" aria-label="Sites open right now" hidden></ul>
+          <ul class="open-sites" id="openSites" aria-label="Your break" hidden></ul>
           <div class="run-actions">
             <button class="btn btn--ghost btn--sm" id="pauseBtn" type="button">Pause 5 min</button>
             <button class="btn btn--primary btn--sm" id="resumeBtn" type="button" hidden>Resume now</button>
-            <button class="btn btn--ghost btn--sm" id="giveUpBtn" type="button">End early</button>
+            <button class="btn btn--ghost btn--sm" id="giveUpBtn" type="button">End session</button>
           </div>
+          <p class="fs-again" id="fsAgain" hidden><button class="link-btn" type="button" id="fsBtn">Back to full screen</button></p>
           <p class="focus__note"><span id="pauseNote">1 pause per session · Safe to close this tab. Your timer keeps going.</span> <button class="link-btn" type="button" data-goto="settings" data-focus="rulesCard">How it works</button></p>
         </div>
       </aside>
@@ -202,7 +211,7 @@
           <div class="card">
             <h2 class="card__title">Your data</h2>
             <h3 class="card__subtitle">Notifications</h3>
-            <p class="card__text" id="notifyText">Optional. A heads-up when a session ends while you’re in another tab.</p>
+            <p class="card__text" id="notifyText">Optional. A “Focus complete” note when a session ends while you’re in another tab, and a 30-second heads-up before a break ends.</p>
             <div class="btn-row">
               <button class="btn btn--secondary" id="notifyToggle" type="button">Turn on notifications</button>
             </div>
@@ -235,7 +244,7 @@
               <li><span class="badge badge--incomplete">Not completed</span> <span>Ended before <span data-partial-label>2/3</span>. No raindrops from this session and your growing tree wilts a little (a seed at 0%, with no raindrops yet, doesn’t). Raindrops you already have and planted trees are never taken away.</span></li>
               <li><span><strong>Continue anyway</strong> opens only that site for 5 minutes, then the pause screen returns. Each press costs 1 raindrop, never more. A completed session always earns at least 1 raindrop. An early stop after <span data-partial-label>2/3</span> can earn 0 if “Continue anyway” used it all up.</span></li>
               <li><span><strong>Pause timer · 5 min</strong>: once per session. Pausing stops the clock: paused time doesn’t count toward the session or the <span data-partial-label>2/3</span> mark, and it resumes by itself. Your sites stay paused meanwhile.</span></li>
-              <li>Closing the tab or the browser doesn’t end a session. Only “End early” does. Come back after the end time and it counts as completed.</li>
+              <li>Closing the tab or the browser doesn’t end a session. Only “End session” does. Come back after the end time and it counts as completed.</li>
             </ul>
           </div>
         </div>
@@ -251,7 +260,7 @@
     <p class="dialog__text" id="resultText"></p>
     <ul class="dialog__facts" id="resultFacts"></ul>
     <div class="notify-ask" id="notifyAsk" hidden>
-      <p class="notify-ask__text">Want a heads-up when a session ends while you’re in another tab?</p>
+      <p class="notify-ask__text">Want a note when a session ends while you’re in another tab?</p>
       <div class="btn-row">
         <button class="btn btn--secondary btn--sm" id="notifyYes" type="button">Turn on</button>
         <button class="btn btn--ghost btn--sm" id="notifyNo" type="button">No thanks</button>
@@ -264,14 +273,26 @@
 
   <!-- Give-up confirmation -->
   <dialog class="dialog dialog--small" id="giveUpDialog" aria-labelledby="giveUpTitle">
-    <h2 class="dialog__title" id="giveUpTitle">Wanna quit?</h2>
+    <h2 class="dialog__title" id="giveUpTitle">End this session?</h2>
     <p class="dialog__text" id="giveUpText"></p>
     <div class="dialog__actions">
-      <button class="btn btn--primary" id="keepGoing" data-close-dialog type="button">I don’t want to quit anymore</button>
-      <button class="btn btn--ghost" id="confirmGiveUp" type="button">Quit now</button>
+      <button class="btn btn--primary" id="keepGoing" data-close-dialog type="button">Keep focusing</button>
+      <button class="btn btn--ghost" id="confirmGiveUp" type="button">End session</button>
     </div>
   </dialog>
 
+
+  <!-- 0.3.6: leaving full screen during a session (the same choices as the pause page) -->
+  <dialog class="dialog dialog--small" id="fsDialog" aria-labelledby="fsTitle" aria-describedby="fsText">
+    <h2 class="dialog__title" id="fsTitle">You left full screen</h2>
+    <p class="dialog__text" id="fsText"></p>
+    <div class="dialog__actions dialog__actions--stack">
+      <button class="btn btn--primary" id="fsBack" type="button">Back to focus</button>
+      <button class="btn btn--secondary" id="fsContinue" type="button">Continue anyway</button>
+      <button class="btn btn--ghost" id="fsEnd" type="button">End session</button>
+      <button class="btn btn--ghost" id="fsStay" type="button" data-close-dialog hidden>Stay paused</button>
+    </div>
+  </dialog>
 
   <!-- P0-4 / UX-03: explain Chrome's question before asking it -->
   <dialog class="dialog perm" id="permDialog" aria-labelledby="permTitle" aria-describedby="permLead">

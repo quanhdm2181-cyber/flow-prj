@@ -225,18 +225,23 @@
         finish(st, Date.now() >= st.session.endsAt ? 'completed' : 'gaveup');
       });
     },
-    /** Simulated "Continue anyway": opens only this site for 5 minutes, then it's paused again.
-        Fixed cost: 1 raindrop per press, never escalating. Pressing again while it's open costs nothing. */
+    /** "Continue anyway" (0.3.5): ONE shared 5-minute break for every listed site, then they are
+        all paused again. Fixed cost: 1 raindrop per press, never escalating (the 1-raindrop floor rule is unchanged).
+        Pressing again while the break runs costs nothing. `site`, if given, must be on the list. Not during Pause. */
     distraction: function (site) {
       return mutate(function (st) {
         var s = st.session;
         var now = Date.now();
         if (!s || now >= s.endsAt) return;
-        var d = FT.normalizeDomain(site);
-        if (!d || st.settings.sites.indexOf(d) < 0) throw new Error('Not a site on your list.');
-        if (FT.windowFor(s, d, now)) return;
-        s.allowed = s.allowed.filter(function (a) { return a.domain !== d && a.until > now; });
-        s.allowed.push({ domain: d, until: Math.min(s.endsAt, now + FT.continueLength(s)) });
+        if (site !== undefined) {
+          var d = FT.normalizeDomain(site);
+          if (!d || st.settings.sites.indexOf(d) < 0) throw new Error('Not a site on your list.');
+        }
+        if (FT.isPaused(s, now)) throw new Error('Your timer is on hold. Resume focus first.');
+        if (FT.breakFor(s, now)) return;
+        if (!st.settings.sites.length) return; // Q36-05: no listed site, nothing to open, nothing to charge
+        if (s.endsAt - now < FT.CONTINUE_MIN_LEFT_MS) return; // Q36-06: the session ends before a break could help
+        s.allowed = [{ domain: FT.ALL_SITES, until: Math.min(s.endsAt, now + FT.continueLength(s)) }];
         s.distractions += FT.CONTINUE_COST;
       });
     },
@@ -250,6 +255,8 @@
         // FTW2-005: with the clock behind the session start, the timer is already holding at the start,
         // and a pause stamped before the start couldn't be kept. Nothing is used up.
         if (now < s.startedAt) throw new Error(FT.MSG.CLOCK_HOLD);
+        // 0.3.5: two 5-minute timers never overlap (a break keeps the clock running, a pause stops it).
+        if (FT.breakFor(s, now)) throw new Error(FT.MSG.BREAK_FIRST);
         var len = FT.pauseLength(s);
         s.pausedAt = now;
         s.pauseUntil = now + len;

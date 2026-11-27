@@ -1,7 +1,8 @@
 (function () {
   'use strict';
   var FT = (self.FT = self.FT || {});
-  // Hand-drawn SVG trees for QFlou. All artwork is original (no external assets).
+  // Hand-drawn SVG trees for QFlou, original to this project (no external assets in this file; the two
+  // pictures in the unlock list are described in assets/ASSETS.md).
   // Coordinate system: viewBox 0 0 160 200, the tree stands on (80, 190).
   
   const shadow = '<ellipse cx="80" cy="191" rx="36" ry="6" fill="#4b6b1a" opacity=".16"/>';

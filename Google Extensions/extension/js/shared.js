@@ -24,12 +24,16 @@
   // Round 2: "Continue anyway" opens only that (simulated) site for 5 focus minutes, then it is paused again.
   const CONTINUE_MINUTES = 5;
   const CONTINUE_COST = 1; // fixed cost per press, never escalates
+  // Q36-06: with less than this much real time left, "Continue anyway" is not offered and never charges (the break
+  // would end with the session before the site even opens).
+  const CONTINUE_MIN_LEFT_MS = 2000;
   // Round 2: one "Pause 5 min" per session; paused time doesn't count toward the session.
   const PAUSE_MINUTES = 5;
   const MAX_PAUSES = 1;
   // Messages shown by both the engine (as errors) and the UI (as toasts / live-region text).
   const MSG = Object.freeze({
     PAUSE_USED: 'This session’s pause is already used.',
+    BREAK_FIRST: 'Your 5-minute break is running. You can pause once it ends.',
     CLOCK_UNDO: 'Your device clock moved back, so your pause was undone. You can pause again.',
     CLOCK_UNDO_STATUS: 'Your device clock moved back, so your pause was undone.',
     CLOCK_HOLD: 'Your device clock moved back, so the timer is already holding. Pause is free to use once the clock catches up.',
@@ -61,12 +65,31 @@
       a partial one can reach 0, an incomplete one earns none. */
   const dropsFor = (status, minutes, distractions) => (status === 'completed' ? Math.max(1, rewardFor(minutes) - distractions)
     : status === 'partial' ? Math.max(0, partialRewardFor(minutes) - distractions) : 0);
-  /** Quân's decision (UX-11): the floor stays, but say so when a "Continue anyway" can no longer cost anything:
+  /** UX-11: the floor stays, but say so when a "Continue anyway" can no longer cost anything:
       the completed reward is already at its minimum of 1 and an early stop after 2/3 would already earn 0. */
   const continueIsFree = (s) => !!s && rewardFor(s.minutes) - s.distractions <= 1 && partialRewardFor(s.minutes) - s.distractions <= 0;
   const speciesFor = (n) => SPECIES[n % SPECIES.length];
   const speciesById = (id) => SPECIES.find((s) => s.id === id) || SPECIES[0];
   
+  /** 0.3.6 (My Garden): every species you can unlock, from the existing rules only. Species i first grows as tree
+      number i (speciesFor), so it needs costFor(i) raindrops; it is unlocked once a tree of it is in your garden. */
+  function unlockList(state) {
+    const garden = Array.isArray(state && state.garden) ? state.garden : [];
+    const next = state && isNum(state.nextIndex) ? state.nextIndex : 0;
+    const growingId = speciesFor(next).id;
+    return SPECIES.map((sp, i) => {
+      const unlocked = garden.some((t) => t && t.species === sp.id);
+      return { id: sp.id, name: sp.name, need: costFor(i), unlocked, growing: !unlocked && sp.id === growingId };
+    });
+  }
+  /** 0.3.6: the view-only sample garden (5 trees). Built in memory each time it is shown; never saved anywhere. */
+  function sampleGarden(now) {
+    const t = isNum(now) ? now : Date.now();
+    const ids = ['oak', 'pine', 'cherry', 'birch', 'jacaranda']; // the first five species, in the order the rules unlock them
+    const garden = ids.map((species, i) => ({ species, plantedAt: t - (ids.length - i) * 2 * MS_PER_DAY }));
+    return Object.assign(defaultState(), { garden, nextIndex: garden.length, drops: 12, totalDrops: 112 });
+  }
+
   function defaultState() {
     return {
       version: 1,
@@ -87,13 +110,13 @@
   const VALID_STATUS = ['completed', 'partial', 'incomplete'];
   const MAX_TIME = 8.64e15; // largest valid Date
   const MAX_SITES = 100; // distraction list
-  // 0.3.3 (LOAD-50K R1, corrected by QC Q33-001): the longest site address Chrome accepts in a pause rule. The rule's
+  // 0.3.3 (LOAD-50K R1, corrected in Q33-001): the longest site address Chrome takes in a pause rule. The rule's
   // regexFilter (sw.js ruleFor) must compile to under 2 KB. Measured with real updateSessionRules in Chromium 159:
   // 64 characters are accepted, 65 are refused, for every label shape tried (probe_dnr_len.py). isRegexSupported
   // wrongly reports up to 72, so it isn't used. Each label is still limited to 63 characters (DNS).
   const MAX_DOMAIN_LENGTH = 64;
   const MAX_LABEL_LENGTH = 63;
-  const MAX_WINDOWS = 100; // "Continue anyway" windows kept per session
+  const ALL_SITES = '*'; // 0.3.5: the shared break covers every listed site
   // Validation caps for stored data (anything larger is clamped or cut).
   const LIMITS = Object.freeze({ COUNT: 1000, ID_LEN: 40, UNLOCKED: 50, GARDEN: 2000, DROPS: 1e5, TOTAL_DROPS: 1e9, NEXT_INDEX: 1e6 });
   /** A usable timestamp: a finite number that makes a valid Date (FTW-002). */
@@ -133,11 +156,12 @@
     const pauses = pauseOk ? 1 : 0;
     const pausedMs = pauseOk ? x.pauseUntil - x.pausedAt : 0;
     const endsAt = x.startedAt + len + pausedMs; // always derived, never trusted
-    const allowed = Array.isArray(x.allowed)
-      ? uniqueBy(x.allowed.map((a) => (typeof a === 'string' ? { domain: a, until: endsAt } : a))
-        .filter((a) => isObj(a) && isTime(a.until))
-        .map((a) => ({ domain: normalizeDomain(a.domain), until: Math.min(a.until, endsAt) })), (a) => a.domain, MAX_WINDOWS)
+    // 0.3.5 (Tab guard): ONE shared 5-minute break for every listed site, kept as a single
+    // { domain: ALL_SITES, until } entry. Per-site windows saved by 0.3.4 (mid-session upgrade) fold into the latest one.
+    const untils = Array.isArray(x.allowed)
+      ? x.allowed.map((a) => (typeof a === 'string' ? endsAt : isObj(a) && isTime(a.until) ? a.until : null)).filter((u) => u !== null)
       : [];
+    const allowed = untils.length ? [{ domain: ALL_SITES, until: Math.min(Math.max(...untils), endsAt) }] : [];
     return {
       id: cleanId(x.id, `s-${x.startedAt}`), // 0.3.3 (Q33-007): only [A-Za-z0-9_-], 1-40 characters
       minutes,
@@ -275,10 +299,11 @@
       focusedMin: focusedMinutes(s.minutes, done / len),
     };
   }
-  /** Sites opened with "Continue anyway" whose 5 minutes are still running. */
-  const openWindows = (s, now = Date.now()) => (s ? s.allowed.filter((a) => a.until > now) : []);
-  /** The open 5-minute window for one site, or null. */
-  const windowFor = (s, domain, now = Date.now()) => openWindows(s, now).find((a) => a.domain === domain) || null;
+  /** 0.3.5: the shared 5-minute break, as a list of at most one { domain: ALL_SITES, until } while it runs. */
+  const openWindows = (s, now = Date.now()) => (s ? s.allowed.filter((a) => a.until > now).slice(0, 1) : []);
+  /** The open shared break (it covers every listed site, so `domain` no longer matters), or null. */
+  const windowFor = (s, domain, now = Date.now()) => openWindows(s, now)[0] || null;
+  const breakFor = (s, now = Date.now()) => openWindows(s, now)[0] || null;
 
   function cleanRecord(x) {
     if (!isObj(x) || !VALID_STATUS.includes(x.status) || !isTime(x.startedAt) || !isTime(x.endedAt) || !DURATIONS.includes(x.minutes)) return null;
@@ -351,6 +376,7 @@
       settings: {
         sites,
         lastMinutes: DURATIONS.includes(set.lastMinutes) ? set.lastMinutes : d.settings.lastMinutes,
+        // 0.3.7: an old growNotify field (0.3.6 data or export files) is left out here, so it is ignored and never mutes a note.
       },
     };
   }
@@ -452,5 +478,5 @@
     const s = total % 60;
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   }
-  Object.assign(FT, { KNOWN_APP_NAMES, MS_PER_MIN, MS_PER_HOUR, MS_PER_DAY, MSG, CONTINUE_MINUTES, CONTINUE_COST, PAUSE_MINUTES, MAX_PAUSES, sessionLength, pauseLength, continueLength, isPaused, pauseLeft, clockBeforePause, focusElapsed, focusFraction, focusLeft, openWindows, windowFor, STORAGE_KEY, DURATIONS, PARTIAL_THRESHOLD, PARTIAL_LABEL, MAX_WILT, HISTORY_LIMIT, APP_NAME, MAX_SITES, MAX_DOMAIN_LENGTH, MAX_LABEL_LENGTH, domainProblem, siteLimitMessage, canWilt, EXPORT_SCHEMA, EXPORT_SCHEMA_VERSION, IMPORT_MAX_BYTES, BACKUP_KEY, buildExport, parseImport, LEGACY_SAMPLE_KEY, hasLegacyDemo, rewardFor, partialRewardFor, baseRewardFor, dropsFor, computeOutcome, costFor, speciesFor, speciesById, defaultState, normalizeState, dayKey, prevDay, streaks, continueIsFree, isPublicSuffix, hostOf, normalizeDomain, uniqueDomains, fmtClock, fmtMinutes, wholeMinutes, focusedMinutes, rewardsNow, originsFor, hostMatches });
+  Object.assign(FT, { CONTINUE_MIN_LEFT_MS, unlockList, sampleGarden, ALL_SITES, breakFor, KNOWN_APP_NAMES, MS_PER_MIN, MS_PER_HOUR, MS_PER_DAY, MSG, CONTINUE_MINUTES, CONTINUE_COST, PAUSE_MINUTES, MAX_PAUSES, sessionLength, pauseLength, continueLength, isPaused, pauseLeft, clockBeforePause, focusElapsed, focusFraction, focusLeft, openWindows, windowFor, STORAGE_KEY, DURATIONS, PARTIAL_THRESHOLD, PARTIAL_LABEL, MAX_WILT, HISTORY_LIMIT, APP_NAME, MAX_SITES, MAX_DOMAIN_LENGTH, MAX_LABEL_LENGTH, domainProblem, siteLimitMessage, canWilt, EXPORT_SCHEMA, EXPORT_SCHEMA_VERSION, IMPORT_MAX_BYTES, BACKUP_KEY, buildExport, parseImport, LEGACY_SAMPLE_KEY, hasLegacyDemo, rewardFor, partialRewardFor, baseRewardFor, dropsFor, computeOutcome, costFor, speciesFor, speciesById, defaultState, normalizeState, dayKey, prevDay, streaks, continueIsFree, isPublicSuffix, hostOf, normalizeDomain, uniqueDomains, fmtClock, fmtMinutes, wholeMinutes, focusedMinutes, rewardsNow, originsFor, hostMatches });
 })();

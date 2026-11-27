@@ -1,5 +1,7 @@
 # QFlou (bản website tĩnh) 🌱
 
+> **0.3.7:** trong "Trees to unlock", cây còn khoá hiện thành **bóng tối** (silhouette) từ chính hình của cây (giữ dáng cây, ẩn màu), trên nền xám viền nét đứt; cây đã mở và cây đang lớn giữ đủ màu (nền xanh lá / nền xanh dương nhạt). Chính sách quyền riêng tư (`privacy/index.html`) cập nhật cho 0.3.7, có thêm bản Markdown `PRIVACY.md` cùng nội dung. Không thêm quyền, không gọi mạng.
+>
 > **0.3.6:** bản web cập nhật theo extension: **danh sách cây mở khoá** (tên cây, số raindrop cần, đã mở/đang lớn/khoá) thay cho dòng "Home garden · N trees", **vườn đầy thì cây tự thu nhỏ** (không mất cây nào, bấm vào cây để xem tên và ngày trồng), **focus toàn màn hình** (bấm Start là vào full screen; thoát full screen giữa phiên thì hiện màn tạm dừng như "Simulate a distraction", có thêm nút **End session**; thoát full screen không tốn gì, chỉ Continue anyway mới trừ), **vườn mẫu chỉ để xem** (5 cây, không lưu gì vào `localStorage`) và **My Journey chỉ hiện dữ liệu thật** (nút Real · Demo bị ẩn, code giữ sau cờ `JOURNEY_MODE_SWITCH`). Công tắc thông báo "cây lớn xong" chỉ có trong extension (website không dùng Notification). Ảnh Meadow Oak và Morning Pine lấy từ file Figma case study Flow, xem `assets/ASSETS.md`.
 >
 > **0.3.6, sửa sau vòng kiểm thử 1:** My Journey bỏ phiên demo khỏi cả danh sách lẫn ô "Trees planted · N raindrops earned" (chỉ tính phiên thật, khớp với dòng ghi chú); vườn mẫu hiện cây đang lớn của chính nó và ẩn raindrop/streak thật; đang có phiên thì mở vườn mẫu vẫn thấy đồng hồ và End session; "Continue anyway" không hiện và không trừ raindrop trong 2 giây cuối của phiên; vườn đầy thì mỗi cây có vùng bấm riêng và dùng được bàn phím (Tab vào vườn, phím mũi tên chuyển cây).
@@ -126,8 +128,8 @@ Hai cách mở lưu dữ liệu **riêng** với nhau, vì `file://` và `http:/
   - `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`;
   - `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy: same-origin`, `Permissions-Policy`.
 - **Với host khác** (nginx, Apache, Vercel…), hãy đặt các header tương tự trong cấu hình của host đó.
-- **Chỉ upload:** `index.html`, `css/`, `js/`, `fonts/`, `icons/`.
-- **Đừng upload** `README.md`, `_headers` (trừ khi host đọc được file này) và `screenshots/`, vì trên host thường chúng sẽ bị public như file bình thường.
+- **Chỉ upload:** `index.html`, `css/`, `js/`, `fonts/`, `icons/`, `assets/` (2 ảnh cây trong "Trees to unlock") và `privacy/` (trang chính sách, link "Privacy" ở cuối trang).
+- **Đừng upload** `README.md`, `PRIVACY.md`, `CHANGELOG-VONG-2.md`, `_headers` (trừ khi host đọc được file này) và `screenshots/`, vì trên host thường chúng sẽ bị public như file bình thường.
 
 ## Khác với bản extension
 
@@ -157,6 +159,7 @@ js/app.js          Giao diện
 fonts/             Font WOFF2 và OFL.txt
 icons/icon32.png   Favicon
 privacy/           Chính sách quyền riêng tư của extension (index.html + privacy.css), link "Privacy" ở cuối trang
+PRIVACY.md         Bản Markdown của cùng chính sách (0.3.7)
 _headers           Mẫu HTTP header bảo mật khi deploy
 CHANGELOG-VONG-2.md  Thay đổi vòng 2 (Continue 5 phút, Pause 5 min)
 screenshots/       Ảnh chụp ở 1440 và 390px (không có trong zip)
