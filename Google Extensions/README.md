@@ -6,7 +6,7 @@
 
 A focus app by **Minh Quan**. This repository has two local demos that share the same garden metaphor: finish a focus session, earn **raindrops**, and grow trees in **My Garden**.
 
-> Version **0.3.7**. Both demos run entirely on your device. There is no backend, no account, and no data is sent off the machine. This build is not on the Chrome Web Store and has not been submitted. The privacy policy page is published here: [QFlou Privacy Policy](https://quanhdm2181-cyber.github.io/flow-prj/Google%20Extensions/web/privacy/).
+> Version **0.3.7** is published on the Chrome Web Store: [QFlou: Focus Garden & Site Blocker](https://chromewebstore.google.com/detail/qflou-focus-garden-site-b/ippmddlmfmfnfknhgodnebpnechgkeil). Both demos run entirely on your device. There is no backend, no account, and no data is sent off the machine. The privacy policy page is published here: [QFlou Privacy Policy](https://quanhdm2181-cyber.github.io/flow-prj/Google%20Extensions/web/privacy/).
 
 ## Vietnamese summary
 
@@ -22,24 +22,57 @@ A focus app by **Minh Quan**. This repository has two local demos that share the
 - **Mới ở 0.3.4:** đổi tên app thành **QFlou** (tên trên Chrome Web Store: *QFlou: Focus Garden & Site Blocker*). File xuất giờ tên `qflou-export-YYYY-MM-DD.json`; file `flow-tab-export-…` cũ vẫn nhập được.
 - **Mới ở 0.3.3:** xuất / nhập dữ liệu ra file `.json` trên máy (không cloud), và nút **Restore previous data** để quay lại dữ liệu trước khi nhập.
 - **Website tĩnh:** mở `web/index.html`, không cần máy chủ, chỉ lưu trên `localStorage`.
-- **Extension:** xem mục [Cách cài extension (Load unpacked)](#cách-cài-extension-load-unpacked) cho Google Chrome và Microsoft Edge.
+- **Extension:** bản **0.3.7** đã có trên [Chrome Web Store](https://chromewebstore.google.com/detail/qflou-focus-garden-site-b/ippmddlmfmfnfknhgodnebpnechgkeil). Xem mục [Cách cài extension](#cách-cài-extension) cho Google Chrome và Microsoft Edge (cài từ cửa hàng, hoặc Load unpacked nếu bạn đang chỉnh mã nguồn).
 - **Chính sách quyền riêng tư:** [QFlou Privacy Policy](https://quanhdm2181-cyber.github.io/flow-prj/Google%20Extensions/web/privacy/).
 
 ## What's inside
 
 | Path | What it is |
 |---|---|
-| [`extension/`](extension/) | Chrome Manifest V3 extension (0.3.7) that turns the New Tab page into the garden. Also loads in Microsoft Edge 116+. |
+| [`extension/`](extension/) | Chrome Manifest V3 extension (0.3.7) that turns the New Tab page into the garden. Published on the [Chrome Web Store](https://chromewebstore.google.com/detail/qflou-focus-garden-site-b/ippmddlmfmfnfknhgodnebpnechgkeil). Also installs in Microsoft Edge 116+ from that same listing (not listed on Microsoft Edge Add-ons). |
 | [`web/`](web/) | Standalone static website, plus the privacy policy page at [`web/privacy/`](web/privacy/). Live URL: [QFlou Privacy Policy](https://quanhdm2181-cyber.github.io/flow-prj/Google%20Extensions/web/privacy/). |
-| [`store/`](store/) | Chrome Web Store screenshots, promo tile and permission justification (not submitted). |
+| [`store/`](store/) | Chrome Web Store screenshots, promo tile and permission justification for the published 0.3.7 listing. |
 
-## Cách cài extension (Load unpacked)
+## Cách cài extension
 
-QFlou **0.3.7** chưa có trên Chrome Web Store, nên bạn cài bằng cách tải thư mục mã nguồn rồi **Load unpacked**. Cần **Google Chrome 116+** hoặc **Microsoft Edge 116+** (đúng yêu cầu `minimum_chrome_version` trong `manifest.json`). Cài trên Chrome và trên Edge là hai bản riêng, dữ liệu không dùng chung.
+QFlou **0.3.7** đã có trên [Chrome Web Store](https://chromewebstore.google.com/detail/qflou-focus-garden-site-b/ippmddlmfmfnfknhgodnebpnechgkeil). Cách dễ nhất là cài từ cửa hàng. Cần **Google Chrome 116+** hoặc **Microsoft Edge 116+** (đúng yêu cầu `minimum_chrome_version` trong `manifest.json`). QFlou chưa có trên Microsoft Edge Add-ons; trên Edge hãy cài từ chính trang Chrome Web Store bên dưới. Cài trên Chrome và trên Edge là hai bản riêng, dữ liệu không dùng chung.
 
 More detail: [`extension/README.md`](extension/README.md) and [`extension/CHANGELOG.md`](extension/CHANGELOG.md). Privacy: [the published policy page](https://quanhdm2181-cyber.github.io/flow-prj/Google%20Extensions/web/privacy/), or the copies in the repo at [`web/privacy/`](web/privacy/) and [`extension/PRIVACY.md`](extension/PRIVACY.md).
 
-### 1. Lấy thư mục extension
+### Cài từ Chrome Web Store (cách dễ)
+
+#### Google Chrome
+
+1. Mở trang [QFlou: Focus Garden & Site Blocker](https://chromewebstore.google.com/detail/qflou-focus-garden-site-b/ippmddlmfmfnfknhgodnebpnechgkeil) trong Chrome 116 trở lên.
+2. Bấm **Add to Chrome**.
+3. Xem các quyền được hỏi, rồi bấm **Add extension** để xác nhận.
+4. Ghim icon QFlou: bấm biểu tượng mảnh ghép trên thanh công cụ, rồi ghim (pin) QFlou để thấy đồng hồ đếm ngược trên icon.
+5. Mở một tab mới. Nếu Chrome hỏi về việc đổi trang New Tab, chọn **Keep it**.
+
+Bản cập nhật sẽ được Chrome Web Store cài **tự động**. Bạn không cần Load unpacked hay bấm Reload.
+
+Nếu trước đó bạn đã cài bản Load unpacked, hãy gỡ bản đó (mục bên dưới) rồi cài từ cửa hàng, để tránh chạy hai bản cùng lúc.
+
+#### Microsoft Edge
+
+QFlou cài trên Edge từ Chrome Web Store, không phải từ Microsoft Edge Add-ons.
+
+1. Mở cùng trang [QFlou: Focus Garden & Site Blocker](https://chromewebstore.google.com/detail/qflou-focus-garden-site-b/ippmddlmfmfnfknhgodnebpnechgkeil) trong Edge 116 trở lên.
+2. Bấm **Get extension** trên banner đầu trang, hoặc nút **Get** trên trang (đúng nhãn trong tài liệu Microsoft).
+3. Nếu chưa cho phép extension từ cửa hàng khác, Edge có thể hiện hộp thoại **Allow extensions from other stores**. Bấm **Allow**.
+4. Xem các quyền được hỏi, rồi bấm **Add extension** để xác nhận.
+5. Ghim icon QFlou từ menu Extensions để thấy đồng hồ đếm ngược trên thanh công cụ.
+6. Mở một tab mới. Edge có thể hỏi về việc đổi trang New Tab: chọn **Keep changes** (hoặc **Keep it**, tuỳ cách trình duyệt ghi).
+
+Bản cập nhật cũng được cửa hàng cài **tự động**.
+
+Khi bạn thêm một trang cần tạm dừng, QFlou giải thích lý do cần quyền truy cập trang đó trước, rồi trình duyệt mới hỏi.
+
+### For developers / Cài từ mã nguồn (Load unpacked)
+
+Dùng cách này khi bạn muốn chạy hoặc sửa mã nguồn trên máy. Bản cài bằng Load unpacked **không** nhận cập nhật tự động từ cửa hàng.
+
+#### 1. Lấy thư mục extension
 
 Chọn một trong hai cách:
 
@@ -54,7 +87,7 @@ Thư mục cần chọn là `flow-prj/Google Extensions/extension`.
 
 Phải chọn đúng thư mục **có file `manifest.json` ở ngay bên trong** (tức `Google Extensions/extension`). Đừng chọn thư mục gốc của repo, đừng chọn `Google Extensions`, và đừng chọn thư mục vừa giải nén nếu nó còn một lớp thư mục bên trong.
 
-### 2. Google Chrome
+#### 2. Google Chrome
 
 1. Mở Chrome 116 trở lên, gõ `chrome://extensions` vào thanh địa chỉ rồi Enter. (Bạn cũng có thể bấm biểu tượng mảnh ghép **Extensions**, chọn **Manage Extensions**; hoặc menu Chrome, **More Tools**, rồi **Extensions**.)
 2. Bật công tắc **Developer mode** (góc trên bên phải).
@@ -62,11 +95,11 @@ Phải chọn đúng thư mục **có file `manifest.json` ở ngay bên trong**
 4. Ghim icon QFlou: bấm biểu tượng mảnh ghép trên thanh công cụ, rồi ghim (pin) QFlou để thấy đồng hồ đếm ngược trên icon.
 5. Mở một tab mới. Nếu Chrome hỏi về việc đổi trang New Tab, chọn **Keep it**.
 
-Từ Chrome 134, extension cài bằng Load unpacked **chỉ chạy khi Developer mode vẫn bật**. Tắt công tắc này thì QFlou bị tắt theo.
+Từ Chrome 134, extension cài bằng Load unpacked **chỉ chạy khi Developer mode vẫn bật**. Tắt công tắc này thì bản Load unpacked bị tắt theo.
 
 Khi bạn thêm một trang cần tạm dừng, QFlou giải thích lý do cần quyền truy cập trang đó trước, rồi Chrome mới hỏi.
 
-### 3. Microsoft Edge
+#### 3. Microsoft Edge
 
 1. Mở Edge 116 trở lên, gõ `edge://extensions` vào thanh địa chỉ rồi Enter. (Bạn cũng có thể bấm **Extensions** bên phải thanh địa chỉ, rồi **Manage extensions**; hoặc **Settings and more** > **Extensions** > **Manage extensions**.)
 2. Bật công tắc **Developer mode** (thường ở thanh bên trái).
@@ -78,7 +111,7 @@ Edge có thể hiện thông báo về extension đang chạy ở Developer mode
 
 Khi bạn thêm một trang cần tạm dừng, QFlou giải thích lý do cần quyền truy cập trang đó trước, rồi Edge mới hỏi.
 
-### 4. Cập nhật bản mới (Reload)
+#### 4. Cập nhật bản Load unpacked (Reload)
 
 1. Lấy mã nguồn mới: `git pull` nếu bạn clone repo, hoặc tải lại file ZIP rồi giải nén đè lên thư mục cũ (giữ đúng đường dẫn đã Load unpacked).
 2. Mở lại `chrome://extensions` hoặc `edge://extensions`.
@@ -87,12 +120,12 @@ Khi bạn thêm một trang cần tạm dừng, QFlou giải thích lý do cần
 
 Giữ **Developer mode** ở trạng thái bật, nếu không bản Load unpacked có thể bị tắt.
 
-### 5. Gỡ extension
+#### 5. Gỡ extension
 
 1. Mở `chrome://extensions` hoặc `edge://extensions`.
 2. Trong thẻ QFlou, bấm **Remove**, rồi xác nhận.
 
-Thao tác này gỡ extension khỏi trình duyệt, không xoá thư mục mã nguồn trên máy. Dữ liệu QFlou lưu trong trình duyệt thường bị xoá theo. Nếu muốn giữ vườn và cài lại sau, hãy xuất file `.json` trước trong Settings, mục Your data.
+Thao tác này gỡ extension khỏi trình duyệt, không xoá thư mục mã nguồn trên máy (nếu bạn đang dùng bản Load unpacked). Dữ liệu QFlou lưu trong trình duyệt thường bị xoá theo. Nếu muốn giữ vườn và cài lại sau, hãy xuất file `.json` trước trong Settings, mục Your data.
 
 ## How to run the website
 

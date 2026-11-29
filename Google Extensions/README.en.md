@@ -6,7 +6,7 @@
 
 A focus app by **Minh Quan**. This repository has two local demos that share the same garden metaphor: finish a focus session, earn **raindrops**, and grow trees in **My Garden**.
 
-> Version **0.3.7**. Both demos run entirely on your device. There is no backend, no account, and no data is sent off the machine. This build is not on the Chrome Web Store and has not been submitted. The privacy policy page is published here: [QFlou Privacy Policy](https://quanhdm2181-cyber.github.io/flow-prj/Google%20Extensions/web/privacy/).
+> Version **0.3.7** is published on the Chrome Web Store: [QFlou: Focus Garden & Site Blocker](https://chromewebstore.google.com/detail/qflou-focus-garden-site-b/ippmddlmfmfnfknhgodnebpnechgkeil). Both demos run entirely on your device. There is no backend, no account, and no data is sent off the machine. The privacy policy page is published here: [QFlou Privacy Policy](https://quanhdm2181-cyber.github.io/flow-prj/Google%20Extensions/web/privacy/).
 
 ## Summary
 
@@ -22,24 +22,57 @@ A focus app by **Minh Quan**. This repository has two local demos that share the
 - **New in 0.3.4:** the app is renamed **QFlou** (Chrome Web Store name: *QFlou: Focus Garden & Site Blocker*). Exported files are now named `qflou-export-YYYY-MM-DD.json`; old `flow-tab-export-…` files can still be imported.
 - **New in 0.3.3:** export / import your data as a `.json` file on your device (no cloud), plus a **Restore previous data** button to go back to the data you had before importing.
 - **Static website:** open `web/index.html`; no server needed, data is stored only in `localStorage`.
-- **Extension:** see [How to install the extension (Load unpacked)](#how-to-install-the-extension-load-unpacked) for Google Chrome and Microsoft Edge.
+- **Extension:** version **0.3.7** is on the [Chrome Web Store](https://chromewebstore.google.com/detail/qflou-focus-garden-site-b/ippmddlmfmfnfknhgodnebpnechgkeil). See [How to install the extension](#how-to-install-the-extension) for Google Chrome and Microsoft Edge (from the store, or Load unpacked if you are working on the source).
 - **Privacy policy:** [QFlou Privacy Policy](https://quanhdm2181-cyber.github.io/flow-prj/Google%20Extensions/web/privacy/).
 
 ## What's inside
 
 | Path | What it is |
 |---|---|
-| [`extension/`](extension/) | Chrome Manifest V3 extension (0.3.7) that turns the New Tab page into the garden. Also loads in Microsoft Edge 116+. |
+| [`extension/`](extension/) | Chrome Manifest V3 extension (0.3.7) that turns the New Tab page into the garden. Published on the [Chrome Web Store](https://chromewebstore.google.com/detail/qflou-focus-garden-site-b/ippmddlmfmfnfknhgodnebpnechgkeil). Also installs in Microsoft Edge 116+ from that same listing (not listed on Microsoft Edge Add-ons). |
 | [`web/`](web/) | Standalone static website, plus the privacy policy page at [`web/privacy/`](web/privacy/). Live URL: [QFlou Privacy Policy](https://quanhdm2181-cyber.github.io/flow-prj/Google%20Extensions/web/privacy/). |
-| [`store/`](store/) | Chrome Web Store screenshots, promo tile and permission justification (not submitted). |
+| [`store/`](store/) | Chrome Web Store screenshots, promo tile and permission justification for the published 0.3.7 listing. |
 
-## How to install the extension (Load unpacked)
+## How to install the extension
 
-QFlou **0.3.7** is not on the Chrome Web Store yet, so you install it by downloading the source folder and using **Load unpacked**. You need **Google Chrome 116+** or **Microsoft Edge 116+** (matching `minimum_chrome_version` in `manifest.json`). Installs on Chrome and on Edge are separate, and their data is not shared.
+QFlou **0.3.7** is on the [Chrome Web Store](https://chromewebstore.google.com/detail/qflou-focus-garden-site-b/ippmddlmfmfnfknhgodnebpnechgkeil). Installing from the store is the easiest way. You need **Google Chrome 116+** or **Microsoft Edge 116+** (matching `minimum_chrome_version` in `manifest.json`). QFlou is not on Microsoft Edge Add-ons yet; on Edge, install from the Chrome Web Store page above. Installs on Chrome and on Edge are separate, and their data is not shared.
 
 More detail: [`extension/README.md`](extension/README.md) and [`extension/CHANGELOG.md`](extension/CHANGELOG.md). Privacy: [the published policy page](https://quanhdm2181-cyber.github.io/flow-prj/Google%20Extensions/web/privacy/), or the copies in the repo at [`web/privacy/`](web/privacy/) and [`extension/PRIVACY.md`](extension/PRIVACY.md).
 
-### 1. Get the extension folder
+### Install from the Chrome Web Store (easy way)
+
+#### Google Chrome
+
+1. Open the [QFlou: Focus Garden & Site Blocker](https://chromewebstore.google.com/detail/qflou-focus-garden-site-b/ippmddlmfmfnfknhgodnebpnechgkeil) page in Chrome 116 or later.
+2. Click **Add to Chrome**.
+3. Review the permissions requested, then click **Add extension** to confirm.
+4. Pin the QFlou icon: click the puzzle-piece icon on the toolbar, then pin QFlou so you can see the countdown on the icon.
+5. Open a new tab. If Chrome asks about changing the New Tab page, choose **Keep it**.
+
+The Chrome Web Store installs updates **automatically**. You do not need Load unpacked or Reload.
+
+If you previously installed a Load unpacked copy, remove it (see the section below) and then install from the store, to avoid running two copies at once.
+
+#### Microsoft Edge
+
+On Edge, QFlou is installed from the Chrome Web Store, not from Microsoft Edge Add-ons.
+
+1. Open the same [QFlou: Focus Garden & Site Blocker](https://chromewebstore.google.com/detail/qflou-focus-garden-site-b/ippmddlmfmfnfknhgodnebpnechgkeil) page in Edge 116 or later.
+2. Click **Get extension** on the banner at the top of the page, or the **Get** button on the page (the labels used in Microsoft's documentation).
+3. If you have not yet allowed extensions from other stores, Edge may show an **Allow extensions from other stores** dialog. Click **Allow**.
+4. Review the permissions requested, then click **Add extension** to confirm.
+5. Pin the QFlou icon from the Extensions menu so you can see the countdown on the toolbar.
+6. Open a new tab. Edge may ask about changing the New Tab page: choose **Keep changes** (or **Keep it**, depending on the browser's wording).
+
+Updates are also installed **automatically** by the store.
+
+When you add a site to pause, QFlou first explains why it needs access to that site, and only then does the browser ask.
+
+### For developers / Install from source (Load unpacked)
+
+Use this when you want to run or modify the source code locally. A Load unpacked copy does **not** receive automatic updates from the store.
+
+#### 1. Get the extension folder
 
 Choose one of two ways:
 
@@ -54,7 +87,7 @@ The folder to select is `flow-prj/Google Extensions/extension`.
 
 You must select the folder that **has `manifest.json` directly inside it** (that is, `Google Extensions/extension`). Do not select the repo root, do not select `Google Extensions`, and do not select the freshly unzipped folder if it contains one more folder level inside.
 
-### 2. Google Chrome
+#### 2. Google Chrome
 
 1. Open Chrome 116 or later, type `chrome://extensions` in the address bar and press Enter. (You can also click the puzzle-piece **Extensions** icon and choose **Manage Extensions**; or use the Chrome menu, **More Tools**, then **Extensions**.)
 2. Turn on the **Developer mode** switch (top right).
@@ -62,11 +95,11 @@ You must select the folder that **has `manifest.json` directly inside it** (that
 4. Pin the QFlou icon: click the puzzle-piece icon on the toolbar, then pin QFlou so you can see the countdown on the icon.
 5. Open a new tab. If Chrome asks about changing the New Tab page, choose **Keep it**.
 
-From Chrome 134, extensions installed with Load unpacked **only run while Developer mode stays on**. Turning this switch off disables QFlou too.
+From Chrome 134, extensions installed with Load unpacked **only run while Developer mode stays on**. Turning this switch off disables the Load unpacked copy too.
 
 When you add a site to pause, QFlou first explains why it needs access to that site, and only then does Chrome ask.
 
-### 3. Microsoft Edge
+#### 3. Microsoft Edge
 
 1. Open Edge 116 or later, type `edge://extensions` in the address bar and press Enter. (You can also click **Extensions** to the right of the address bar, then **Manage extensions**; or **Settings and more** > **Extensions** > **Manage extensions**.)
 2. Turn on the **Developer mode** switch (usually in the left sidebar).
@@ -78,21 +111,21 @@ Edge may show a notice about extensions running in Developer mode. This is a bui
 
 When you add a site to pause, QFlou first explains why it needs access to that site, and only then does Edge ask.
 
-### 4. Updating to a new version (Reload)
+#### 4. Updating a Load unpacked copy (Reload)
 
 1. Get the new source: `git pull` if you cloned the repo, or download the ZIP again and unzip it over the old folder (keep the exact path you used for Load unpacked).
 2. Reopen `chrome://extensions` or `edge://extensions`.
 3. On the QFlou card, click **Reload** (on Chrome it is the refresh icon next to the on/off switch; on Edge it is the **Reload** link).
 4. Open a new tab to see the update.
 
-Keep **Developer mode** on, otherwise the Load unpacked version may be disabled.
+Keep **Developer mode** on, otherwise the Load unpacked copy may be disabled.
 
-### 5. Removing the extension
+#### 5. Removing the extension
 
 1. Open `chrome://extensions` or `edge://extensions`.
 2. On the QFlou card, click **Remove**, then confirm.
 
-This removes the extension from the browser but does not delete the source folder on your computer. QFlou data stored in the browser is usually deleted with it. If you want to keep your garden and reinstall later, export a `.json` file first in Settings, under Your data.
+This removes the extension from the browser but does not delete the source folder on your computer (if you are using a Load unpacked copy). QFlou data stored in the browser is usually deleted with it. If you want to keep your garden and reinstall later, export a `.json` file first in Settings, under Your data.
 
 ## How to run the website
 
