@@ -1,5 +1,7 @@
 # QFlou: Focus Garden & Site Blocker
 
+**Tiếng Việt** · [English](README.en.md)
+
 > **New name (0.3.4):** this app was called **Flow Tab** up to 0.3.3. Only the name changed; saved data and exported files carry over. Repository: [`quanhdm2181-cyber/flow-prj`](https://github.com/quanhdm2181-cyber/flow-prj).
 
 A focus app by **Minh Quan**. This repository has two local demos that share the same garden metaphor: finish a focus session, earn **raindrops**, and grow trees in **My Garden**.
