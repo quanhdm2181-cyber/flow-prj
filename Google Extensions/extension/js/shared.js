@@ -71,7 +71,7 @@
   const speciesFor = (n) => SPECIES[n % SPECIES.length];
   const speciesById = (id) => SPECIES.find((s) => s.id === id) || SPECIES[0];
   
-  /** 0.3.8: which species is growing now. A saved nextSpecies wins; an older save without one (a tree already
+  /** 0.3.7.1: which species is growing now. A saved nextSpecies wins; an older save without one (a tree already
       in progress) keeps the species the old fixed order gave it. */
   function currentSpecies(state) {
     const id = state && state.nextSpecies;
@@ -79,7 +79,7 @@
     const n = state && typeof state.nextIndex === 'number' && Number.isFinite(state.nextIndex) ? state.nextIndex : 0;
     return speciesFor(n);
   }
-  /** 0.3.8: the species of the next tree. Every species you do not own yet comes first (random order); once you own
+  /** 0.3.7.1: the species of the next tree. Every species you do not own yet comes first (random order); once you own
       them all, any species except the one just planted. rng() returns [0, 1) and is passed in so tests can fix it. */
   function pickNextSpecies(garden, lastSpecies, rng) {
     const roll = typeof rng === 'function' ? rng : Math.random;
@@ -93,7 +93,7 @@
     return pool[i];
   }
 
-  /** 0.3.8 (My Garden, Garden collection): every species with how many trees of it you have planted, and which one
+  /** 0.3.7.1 (My Garden, Garden collection): every species with how many trees of it you have planted, and which one
       is growing now. No fixed order and no raindrop price per species. */
   function unlockList(state) {
     const garden = Array.isArray(state && state.garden) ? state.garden : [];
@@ -104,7 +104,7 @@
     });
   }
   /** 0.3.6: the view-only sample garden (5 trees). Built in memory each time it is shown; never saved anywhere.
-      0.3.8: the growing tree is always the lemon, so the picture is the same every time. */
+      0.3.7.1: the growing tree is always the lemon, so the picture is the same every time. */
   function sampleGarden(now) {
     const t = isNum(now) ? now : Date.now();
     const ids = ['oak', 'pine', 'cherry', 'birch', 'jacaranda'];
@@ -119,7 +119,7 @@
       totalDrops: 0,
       garden: [], // [{ species, plantedAt }]
       nextIndex: 0, // index of the tree currently growing
-      nextSpecies: null, // 0.3.8: species id of the tree growing now (null: an older save, see currentSpecies)
+      nextSpecies: null, // 0.3.7.1: species id of the tree growing now (null: an older save, see currentSpecies)
       wilt: 0, // 0..3, wilt level of the growing tree
       sessions: [], // history, newest first
       session: null, // active focus session
@@ -504,7 +504,7 @@
   }
 
 
-  // 0.3.8: the pause page keeps the original address only in its own #fragment (never in storage).
+  // 0.3.7.1: the pause page keeps the original address only in its own #fragment (never in storage).
   // RETURN_KEY_LOCK_MS: lock Enter and both Open buttons after the gate appears.
   // Parser block from RETURN_KEY_LOCK_MS through displayLetter: keep this ext/web copy in sync (do not fork).
   const RETURN_KEY_LOCK_MS = 700;

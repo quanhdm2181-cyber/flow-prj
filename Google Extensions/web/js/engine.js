@@ -102,7 +102,7 @@
       state.garden.push({ species: species, plantedAt: Date.now() });
       state.nextIndex += 1;
       state.wilt = 0;
-      state.nextSpecies = FT.pickNextSpecies(state.garden, species, rng).id; // 0.3.8: the next tree is random
+      state.nextSpecies = FT.pickNextSpecies(state.garden, species, rng).id; // 0.3.7.1: the next tree is random
       unlocked.push({ species: species, firstOfKind: firstOfKind });
     }
   }
@@ -184,7 +184,7 @@
       return mutate(function (st) {
         if (st.session) return;
         var rng = Math.random;
-        // 0.3.8: a brand-new (or fully planted) garden gets its first random species when the first session starts.
+        // 0.3.7.1: a brand-new (or fully planted) garden gets its first random species when the first session starts.
         // An older save with raindrops already in the tree keeps the species it was growing (FT.currentSpecies).
         if (!st.nextSpecies && st.drops === 0) {
           st.nextSpecies = FT.pickNextSpecies(st.garden, st.garden.length ? st.garden[st.garden.length - 1].species : null, rng).id;

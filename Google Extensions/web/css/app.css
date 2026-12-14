@@ -324,7 +324,7 @@ main { position: relative; z-index: 1; padding: 0 36px 40px; }
 .pause__actions { display: grid; gap: 12px; margin-top: 26px; }
 .pause__note { margin-top: 18px; font-size: 13px; color: var(--muted); }
 
-/* 0.3.8: "The gate is open." return card (after End session or a natural end). */
+/* 0.3.7.1: "The gate is open." return card (after End session or a natural end). */
 .end-rows { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 0; text-align: left; border: 1.5px solid #D7DCC8; border-radius: 16px; overflow: hidden; background: #FBFCF6; }
 .end-rows li { display: flex; justify-content: space-between; gap: 16px; padding: 12px 16px; font-size: 14px; color: var(--ink); border-top: 1px dashed #E1E5D4; }
 .end-rows li:first-child { border-top: 0; }

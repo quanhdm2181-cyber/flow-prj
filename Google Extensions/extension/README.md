@@ -1,6 +1,6 @@
 # QFlou: Focus Garden & Site Blocker 🌱
 
-*Version 0.3.8 · Chrome extension, Manifest V3. In the app and the toolbar it is simply **QFlou**.*
+*Version 0.3.7.1 · Chrome extension, Manifest V3. In the app and the toolbar it is simply **QFlou**.*
 
 > **0.3.5: Tab guard.** During a focus session, switching to a tab (or a window) that already shows a site on your list now shows the pause page too, also for tabs opened before the session. "Continue anyway" starts **one shared 5-minute break for all your listed sites** (still −1 raindrop, same floor rule). If notifications are on, QFlou shows **one** gentle note per session the first time you go to a listed site. "End early" is now **End session**, also on the pause page, with a confirm step. **No new permission.**
 
@@ -10,7 +10,7 @@ QFlou turns your **New Tab page into a living garden**. Each focus session you f
 
 This version is built from the tested website (the refactored web version): same look, same round-2 rules. The website's *simulated* pause screen is replaced by real pausing in Chrome. Everything stays on your computer.
 
-> **On the Chrome Web Store.** QFlou is available at https://chromewebstore.google.com/detail/ippmddlmfmfnfknhgodnebpnechgkeil. The listing offered version 0.3.7 when checked on 7 December 2026. This folder is the 0.3.8 unpacked build, not yet the Store version: you can install the Store copy, or Load unpacked this folder to try 0.3.8.
+> **On the Chrome Web Store.** QFlou is available at https://chromewebstore.google.com/detail/ippmddlmfmfnfknhgodnebpnechgkeil. The listing offered version 0.3.7 when checked on 7 December 2026. This folder is the 0.3.7.1 unpacked build, not yet the Store version: you can install the Store copy, or Load unpacked this folder to try 0.3.7.1.
 
 ## Install (Load unpacked)
 
@@ -36,7 +36,7 @@ Choose **Not now** and the session still starts; sites without permission just o
 ## Features
 
 - **My Garden** on every New Tab: a floating island, 6 hand-drawn tree species, a growing tree that goes Seed → Sprout → Sapling → Young tree. Trees need 10, 15, 20, 25, then 30 raindrops.
-- **Garden collection (0.3.8, was "Trees to unlock")**: under the title, every species with how many trees of it you have planted: **Growing now** (with **· N planted** if you already have some), **Unlocked** / **Unlocked · N planted**, or **Not yet planted**. The species of the next tree is random: until you own all 6 species it is always one you do not have yet (in random order); after that it is any species except the one you just planted. A tree already in progress when you update keeps its species. The raindrops per tree are unchanged (10, 15, 20, 25, then 30). Meadow Oak and Morning Pine use two pictures from the Flow case study Figma file (credited to kwan & Lou), bundled for QFlou (see `assets/ASSETS.md`; nothing is fetched at runtime); the other four keep the drawn art. Trees not yet planted are dark silhouettes; Unlocked and Growing now trees are in full colour (green chip / soft blue chip).
+- **Garden collection (0.3.7.1, was "Trees to unlock")**: under the title, every species with how many trees of it you have planted: **Growing now** (with **· N planted** if you already have some), **Unlocked** / **Unlocked · N planted**, or **Not yet planted**. The species of the next tree is random: until you own all 6 species it is always one you do not have yet (in random order); after that it is any species except the one you just planted. A tree already in progress when you update keeps its species. The raindrops per tree are unchanged (10, 15, 20, 25, then 30). Meadow Oak and Morning Pine use two pictures from the Flow case study Figma file (credited to kwan & Lou), bundled for QFlou (see `assets/ASSETS.md`; nothing is fetched at runtime); the other four keep the drawn art. Trees not yet planted are dark silhouettes; Unlocked and Growing now trees are in full colour (green chip / soft blue chip).
 - **A full garden shrinks (0.3.6)**: up to 12 trees stand in the hand-placed spots; from the 13th tree on, all trees are laid out in rows on the island and get smaller so every one of them fits. No tree is hidden or lost. Hover or click a tree to see its name and planting date.
 - **Sample garden (0.3.6)**: "See a sample garden" shows 5 made-up trees, view only, with a banner and **Back to my garden**. Nothing is read from or written to storage for it, and it never mixes with your data.
 - **Full-screen focus (0.3.6)**: Start also puts the New Tab in full screen (from your click; no permission). If you leave full screen during the session (Esc, F11, switching tabs), the same choices as the pause page appear: **Back to focus** (full screen again), **Continue anyway**, **End session**. Leaving full screen costs nothing by itself; only Continue anyway costs, as on the pause page. During Pause the main button is **Resume focus**, there is no Continue anyway and **Stay paused** just closes the box. During a break Continue anyway is hidden (the break is already running). If Chrome refuses full screen, the session simply runs as before. When the session ends, the page leaves full screen on its own.
@@ -105,20 +105,20 @@ What this build keeps, after the MVP scope, the UX review, the 0.3.1 fixes and t
 - **The 1-raindrop floor for completed sessions stays.** The Continue button says "no raindrops left to lose" when a press costs nothing. *Kept.*
 - **`blocked.html` stays web-accessible on `<all_urls>`.** This grants no page access (see PRIVACY.md). *Kept.*
 - **Tab guard (0.3.5):** tabs already open on a listed site are paused when you switch to them during a session (they used to stay open).
-- **0.3.8:** after End session or a natural end, the pause page shows "The gate is open." with "Open [domain]" (the exact original address, no automatic redirect) and "Open my garden". The address stays only in the page hash, never in storage. No new permissions.
+- **0.3.7.1:** after End session or a natural end, the pause page shows "The gate is open." with "Open [domain]" (the exact original address, no automatic redirect) and "Open my garden". The address stays only in the page hash, never in storage. No new permissions.
 - **0.3.7:** locked trees in "Trees to unlock" (now "Garden collection") are dark silhouettes; the Settings switch for the "Focus complete" note is removed for now (notifications work as before it); the privacy texts (`PRIVACY.md`, the web policy page and `web/PRIVACY.md`) match each other and this version. No new permissions.
 - **0.3.6:** trees-to-unlock list, a garden that shrinks when full, full-screen focus and a view-only sample garden. My Journey already shows real data only in the extension (its Real | Demo switch was removed in 0.3.2); the web demo hides its switch behind a flag. The icon and the internal `flowtab-*` storage keys are kept on purpose, for continuity and so that upgrades keep your data.
-- **Chrome Web Store:** QFlou is available at https://chromewebstore.google.com/detail/ippmddlmfmfnfknhgodnebpnechgkeil. This 0.3.8 package is an unpacked build of the next version, not yet the Store copy.
+- **Chrome Web Store:** QFlou is available at https://chromewebstore.google.com/detail/ippmddlmfmfnfknhgodnebpnechgkeil. This 0.3.7.1 package is an unpacked build of the next version, not yet the Store copy.
 - The toolbar button shows a countdown badge (no popup). In the last 30 seconds of a 5-minute "Continue anyway" window it turns orange and, only if you turned notifications on, one heads-up notification is shown. The pause page and the New Tab show the exact time the site is paused again.
 - **Kept unchanged in 0.3.2:** the Continue rule (−1 per press, 5 minutes), the 1-raindrop floor and its "no raindrops left to lose" copy, and the wilting rule.
 - **0.3.3:** the name of the mark stays **"2/3"** (one constant, `FT.PARTIAL_LABEL` in `js/shared.js`, also fills the rules card). The app name in texts built by code comes from `FT.APP_NAME`; `manifest.json`, the HTML `<title>`s, the brand line and a few static sentences still said "Flow Tab" literally (in 0.3.3; since 0.3.4 the static app name is QFlou). On upgrade, demo raindrops are still subtracted and trees kept, but only demo raindrops still in the bank (see PRIVACY.md). The Continue rule, the floor and its copy, the wilting rule (apart from the 0% seed) and the permissions are unchanged.
 
 **Prepared outside the package:**
-- privacy-policy page, for GitHub Pages (contact filled in); in the GitHub repo: `web/privacy/index.html`. A 0.3.7 policy page is already on GitHub Pages. The 0.3.8 wording in this package has not been published there.
+- privacy-policy page, for GitHub Pages (contact filled in); in the GitHub repo: `web/privacy/index.html`. A 0.3.7 policy page is already on GitHub Pages. The 0.3.7.1 wording in this package has not been published there.
 - Chrome Web Store permission justifications; in the GitHub repo: `store/STORE-JUSTIFICATION.md`;
 - store images (done): 5 Store screenshots at 1280×800 in the order 01, 06 (Day 1), 02, 03, 04 (05 is kept as an extra, not uploaded) and a 440×280 promo tile; in the GitHub repo: `store/`.
 
-**GitHub Pages:** the privacy page already there is still the 0.3.7 policy. This 0.3.8 package does not claim that 0.3.8 is on the Store or on Pages.
+**GitHub Pages:** the privacy page already there is still the 0.3.7 policy. This 0.3.7.1 package does not claim that 0.3.7.1 is on the Store or on Pages.
 
 ## Known limitations
 

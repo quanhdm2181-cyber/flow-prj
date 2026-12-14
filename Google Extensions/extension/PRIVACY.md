@@ -4,9 +4,9 @@ QFlou is a Chrome extension that replaces the New Tab page with a focus timer an
 
 **In short:** everything stays in Chrome on your computer. There is no server, no account, no analytics, no ads and no tracking. QFlou makes no network requests, runs no remotely hosted code, injects no scripts into the pages you visit, and never records your browsing history.
 
-> This file documents version 0.3.8 (same text as the policy page `web/privacy/index.html` and `web/PRIVACY.md`, with more technical detail). QFlou (called Flow Tab up to 0.3.3) is available on the [Chrome Web Store](https://chromewebstore.google.com/detail/ippmddlmfmfnfknhgodnebpnechgkeil). This package is version 0.3.8; the Store listing may still show an earlier version until 0.3.8 is submitted there.
+> This file documents version 0.3.7.1 (same text as the policy page `web/privacy/index.html` and `web/PRIVACY.md`, with more technical detail). QFlou (called Flow Tab up to 0.3.3) is available on the [Chrome Web Store](https://chromewebstore.google.com/detail/ippmddlmfmfnfknhgodnebpnechgkeil). This package is version 0.3.7.1; the Store listing may still show an earlier version until 0.3.7.1 is submitted there.
 >
-> A standalone privacy-policy page is already on GitHub Pages with the 0.3.7 policy. The 0.3.8 wording in this package has not been published there, and this package is not the Store version. That Pages page is not part of the extension package (in the GitHub repo it is `web/privacy/index.html`).
+> A standalone privacy-policy page is already on GitHub Pages with the 0.3.7 policy. The 0.3.7.1 wording in this package has not been published there, and this package is not the Store version. That Pages page is not part of the extension package (in the GitHub repo it is `web/privacy/index.html`).
 
 ## Permissions, one by one
 
@@ -21,7 +21,7 @@ QFlou is a Chrome extension that replaces the New Tab page with a focus timer an
 | `web_accessible_resources`: `blocked.html` only, `matches: ["<all_urls>"]`, `use_dynamic_url: true` | not a permission | Lets Chrome load the pause page as the target of the redirect. See "Why `blocked.html` is web-accessible on `<all_urls>`" below. | none |
 | `chrome_url_overrides.newtab` | not a permission | The New Tab page is your garden. QFlou does not change your search engine or home page. | none |
 
-**No new permissions in 0.3.8:** the list above is the same as in 0.3.7.
+**No new permissions in 0.3.7.1:** the list above is the same as in 0.3.7.
 
 **Not used:** `tabs`, `history`, `scripting`, `webRequest`, `cookies`, content scripts, `host_permissions` granted at install, `<all_urls>` as a permission, remote code.
 

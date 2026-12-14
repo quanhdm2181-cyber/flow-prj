@@ -37,7 +37,7 @@
   var pauseSite = '';
   var gated = false;
   var endedFromPause = false;
-  var endedPauseSite = ''; // 0.3.8 return card is showing
+  var endedPauseSite = ''; // 0.3.7.1 return card is showing
   var keysLockedUntil = 0;
   var urlExpanded = false;
   var gateRawUrl = '';

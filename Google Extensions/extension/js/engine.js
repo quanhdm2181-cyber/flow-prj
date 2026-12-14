@@ -127,7 +127,7 @@
     return result;
   }
 
-  /** 0.3.8: like mutate, for changes that pick a random species. mutate runs the change twice (in memory, then again
+  /** 0.3.7.1: like mutate, for changes that pick a random species. mutate runs the change twice (in memory, then again
       on the fresh stored copy), so the random numbers are drawn once here and both runs read the same ones. */
   function mutateRand(fn) {
     var rolls = Array.from({ length: 16 }, Math.random);
@@ -147,7 +147,7 @@
       state.garden.push({ species: species, plantedAt: Date.now() });
       state.nextIndex += 1;
       state.wilt = 0;
-      state.nextSpecies = FT.pickNextSpecies(state.garden, species, rng).id; // 0.3.8: the next tree is random
+      state.nextSpecies = FT.pickNextSpecies(state.garden, species, rng).id; // 0.3.7.1: the next tree is random
       unlocked.push({ species: species, firstOfKind: firstOfKind });
     }
   }
@@ -220,7 +220,7 @@
     start: function (minutes) {
       return mutateRand(function (st, rng) {
         if (st.session) return;
-        // 0.3.8: a brand-new (or fully planted) garden gets its first random species when the first session starts.
+        // 0.3.7.1: a brand-new (or fully planted) garden gets its first random species when the first session starts.
         // An older save with raindrops already in the tree keeps the species it was growing (FT.currentSpecies).
         if (!st.nextSpecies && st.drops === 0) {
           st.nextSpecies = FT.pickNextSpecies(st.garden, st.garden.length ? st.garden[st.garden.length - 1].species : null, rng).id;

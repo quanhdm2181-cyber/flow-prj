@@ -26,7 +26,7 @@
   var fromTab = /^[0-9]{1,12}$/.test(params.get('from') || '') ? Number(params.get('from')) : null;
   var lastPaused = null;
   var ending = false; // End session confirmed, waiting to show the return card
-  var gated = false; // 0.3.8: the return card is showing (no auto-redirect)
+  var gated = false; // 0.3.7.1: the return card is showing (no auto-redirect)
   var keysLockedUntil = 0;
   var domain = '';
   var leaving = false;
@@ -110,7 +110,7 @@
 
   function go(url) {
     if (leaving) return;
-    // 0.3.8: only http(s) return addresses, or the garden page. Never javascript:/data:/chrome:.
+    // 0.3.7.1: only http(s) return addresses, or the garden page. Never javascript:/data:/chrome:.
     if (url && url !== NEWTAB && !FT.isSafeOpenUrl(url)) return;
     leaving = true;
     location.replace(url || NEWTAB);

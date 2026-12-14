@@ -1,6 +1,6 @@
 # QFlou: Privacy Policy
 
-*Chrome extension by Minh Quan · Applies to version 0.3.8 and later (called Flow Tab up to 0.3.3) · Last updated: 7 December 2026*
+*Chrome extension by Minh Quan · Applies to version 0.3.7.1 and later (called Flow Tab up to 0.3.3) · Last updated: 7 December 2026*
 
 > The same policy as the page `privacy/index.html` (this file is the Markdown copy for reading in the repository).
 
@@ -8,7 +8,7 @@
 
 ## What QFlou is
 
-QFlou is a Chrome extension that replaces your New Tab page with a focus timer and a garden that grows when you finish focus sessions. While a session is running, it shows a gentle pause page instead of the distracting websites you chose. It is available on the [Chrome Web Store](https://chromewebstore.google.com/detail/ippmddlmfmfnfknhgodnebpnechgkeil). This policy applies to version 0.3.8 and later; the Store listing may still show an earlier version until 0.3.8 is submitted there.
+QFlou is a Chrome extension that replaces your New Tab page with a focus timer and a garden that grows when you finish focus sessions. While a session is running, it shows a gentle pause page instead of the distracting websites you chose. It is available on the [Chrome Web Store](https://chromewebstore.google.com/detail/ippmddlmfmfnfknhgodnebpnechgkeil). This policy applies to version 0.3.7.1 and later; the Store listing may still show an earlier version until 0.3.7.1 is submitted there.
 
 ## Data QFlou stores, and where
 
@@ -47,7 +47,7 @@ QFlou makes no network requests and loads no remote code. Its security policy (`
 
 ## Permissions and why they are needed
 
-QFlou asks only for what it needs, and version 0.3.8 adds no new permission.
+QFlou asks only for what it needs, and version 0.3.7.1 adds no new permission.
 
 | | |
 |---|---|

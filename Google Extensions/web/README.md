@@ -1,6 +1,6 @@
 # QFlou (bản website tĩnh) 🌱
 
-> **0.3.8:** sau khi kết thúc phiên (hoặc hết giờ), màn hình tạm dừng (mô phỏng) hiện **"The gate is open."** với "Open [domain]" / "Open my garden", không tự chuyển trang. Cùng chính sách riêng tư 0.3.8 (địa chỉ chỉ nằm trong `#` của trang, không lưu, không gửi). QFlou có trên Chrome Web Store (https://chromewebstore.google.com/detail/ippmddlmfmfnfknhgodnebpnechgkeil); listing có thể vẫn hiện bản trước. Bản website này đi với gói 0.3.8, chưa phải bản Store, và không nói 0.3.8 đã được đưa lên GitHub Pages. **0.3.7:** trong "Trees to unlock", cây còn khoá hiện thành **bóng tối** (silhouette) từ chính hình của cây (giữ dáng cây, ẩn màu), trên nền xám viền nét đứt; cây đã mở và cây đang lớn giữ đủ màu (nền xanh lá / nền xanh dương nhạt). Chính sách quyền riêng tư (`privacy/index.html`) cập nhật cho 0.3.7, có thêm bản Markdown `PRIVACY.md` cùng nội dung. Không thêm quyền, không gọi mạng.
+> **0.3.7.1:** sau khi kết thúc phiên (hoặc hết giờ), màn hình tạm dừng (mô phỏng) hiện **"The gate is open."** với "Open [domain]" / "Open my garden", không tự chuyển trang. Cùng chính sách riêng tư 0.3.7.1 (địa chỉ chỉ nằm trong `#` của trang, không lưu, không gửi). QFlou có trên Chrome Web Store (https://chromewebstore.google.com/detail/ippmddlmfmfnfknhgodnebpnechgkeil); listing có thể vẫn hiện bản trước. Bản website này đi với gói 0.3.7.1, chưa phải bản Store, và không nói 0.3.7.1 đã được đưa lên GitHub Pages. **0.3.7:** trong "Trees to unlock", cây còn khoá hiện thành **bóng tối** (silhouette) từ chính hình của cây (giữ dáng cây, ẩn màu), trên nền xám viền nét đứt; cây đã mở và cây đang lớn giữ đủ màu (nền xanh lá / nền xanh dương nhạt). Chính sách quyền riêng tư (`privacy/index.html`) cập nhật cho 0.3.7, có thêm bản Markdown `PRIVACY.md` cùng nội dung. Không thêm quyền, không gọi mạng.
 >
 > **0.3.6:** bản web cập nhật theo extension: **danh sách cây mở khoá** (tên cây, số raindrop cần, đã mở/đang lớn/khoá) thay cho dòng "Home garden · N trees", **vườn đầy thì cây tự thu nhỏ** (không mất cây nào, bấm vào cây để xem tên và ngày trồng), **focus toàn màn hình** (bấm Start là vào full screen; thoát full screen giữa phiên thì hiện màn tạm dừng như "Simulate a distraction", có thêm nút **End session**; thoát full screen không tốn gì, chỉ Continue anyway mới trừ), **vườn mẫu chỉ để xem** (5 cây, không lưu gì vào `localStorage`) và **My Journey chỉ hiện dữ liệu thật** (nút Real · Demo bị ẩn, code giữ sau cờ `JOURNEY_MODE_SWITCH`). Công tắc thông báo "cây lớn xong" chỉ có trong extension (website không dùng Notification). Ảnh Meadow Oak và Morning Pine lấy từ file Figma case study Flow, xem `assets/ASSETS.md`.
 >
@@ -37,7 +37,7 @@ Hai cách mở lưu dữ liệu **riêng** với nhau, vì `file://` và `http:/
 
 - **Khu vườn (My Garden).**
   - Một đảo vườn lơ lửng. Cây đang lớn đi qua 4 giai đoạn Seed → Sprout → Sapling → Young tree, kèm thanh tiến độ raindrops.
-  - Cây lần lượt cần 10, 15, 20, 25, rồi 30 raindrops. Có 6 loài cây, vẽ tay bằng SVG. Loài của cây kế tiếp được chọn ngẫu nhiên (0.3.8): chưa đủ 6 loài thì luôn là loài chưa có; đủ rồi thì bất kỳ loài nào trừ loài vừa trồng. Danh sách dưới tiêu đề giờ là "Garden collection" (Growing now / Unlocked · N planted / Not yet planted), không còn số raindrop cố định theo loài.
+  - Cây lần lượt cần 10, 15, 20, 25, rồi 30 raindrops. Có 6 loài cây, vẽ tay bằng SVG. Loài của cây kế tiếp được chọn ngẫu nhiên (0.3.7.1): chưa đủ 6 loài thì luôn là loài chưa có; đủ rồi thì bất kỳ loài nào trừ loài vừa trồng. Danh sách dưới tiêu đề giờ là "Garden collection" (Growing now / Unlocked · N planted / Not yet planted), không còn số raindrop cố định theo loài.
 - **Phiên focus 10 / 20 / 30 / 60 phút**, thưởng lần lượt **2 / 4 / 6 / 12 raindrops** (cứ 5 phút được 1 raindrop). Nút bắt đầu ghi rõ thời lượng, ví dụ "Start 60-min focus".
 - **Nhớ thời lượng đã chọn.** Lựa chọn được lưu ngay khi bấm, mở lại trang vẫn giữ nguyên, và các tab khác tự cập nhật theo.
 - **Hẹn giờ không mất khi reload hay đóng tab.**
@@ -159,7 +159,7 @@ js/app.js          Giao diện
 fonts/             Font WOFF2 và OFL.txt
 icons/icon32.png   Favicon
 privacy/           Chính sách quyền riêng tư của extension (index.html + privacy.css), link "Privacy" ở cuối trang
-PRIVACY.md         Bản Markdown của cùng chính sách (0.3.8)
+PRIVACY.md         Bản Markdown của cùng chính sách (0.3.7.1)
 _headers           Mẫu HTTP header bảo mật khi deploy
 CHANGELOG-VONG-2.md  Thay đổi vòng 2 (Continue 5 phút, Pause 5 min)
 screenshots/       Ảnh chụp ở 1440 và 390px (không có trong zip)
