@@ -69,10 +69,17 @@
         <div class="garden__head">
           <h1 id="gardenTitle" class="display">My Garden</h1>
           <div class="unlocks" id="unlocks">
-            <h2 class="unlocks__title" id="unlocksTitle">Trees to unlock</h2>
+            <h2 class="unlocks__title" id="unlocksTitle">Garden collection</h2>
             <ul class="unlock-list" id="unlockList" aria-labelledby="unlocksTitle"></ul>
             <button class="link-btn unlocks__sample" id="sampleBtn" type="button">See a sample garden</button>
           </div>
+        </div>
+        <div class="session-banner" id="sessionBanner" hidden role="status">
+          <div class="session-banner__text">
+            <p class="eyebrow" id="sessionBannerEyebrow">Session ended</p>
+            <p id="sessionBannerBody"></p>
+          </div>
+          <button type="button" class="session-banner__close" id="sessionBannerClose" aria-label="Dismiss">×</button>
         </div>
         <div class="sample-banner" id="sampleBanner" role="status" hidden>
           <p><strong>Sample garden</strong> · view only. These 5 made-up trees aren’t saved anywhere; your own garden, raindrops and journey are untouched.</p>

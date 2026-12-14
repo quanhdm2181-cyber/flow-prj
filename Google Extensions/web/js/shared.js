@@ -8,6 +8,7 @@
   const PARTIAL_THRESHOLD = 2 / 3;
   const MAX_WILT = 3;
   const HISTORY_LIMIT = 300;
+  const MS_PER_MIN = 60000;
   const DEMO_SPEED = 60; // demo mode: 1 focus minute = 1 real second
   // Round 2: "Continue anyway" opens only that (simulated) site for 5 focus minutes, then it is paused again.
   const CONTINUE_MINUTES = 5;
@@ -41,23 +42,45 @@
   const speciesFor = (n) => SPECIES[n % SPECIES.length];
   const speciesById = (id) => SPECIES.find((s) => s.id === id) || SPECIES[0];
   
-  /** 0.3.6 (My Garden, same as the extension): every species you can unlock, from the existing rules only. Species i
-      first grows as tree number i, so it needs costFor(i) raindrops; it is unlocked once a tree of it is planted. */
+  /** 0.3.8: which species is growing now. A saved nextSpecies wins; an older save without one (a tree already
+      in progress) keeps the species the old fixed order gave it. */
+  function currentSpecies(state) {
+    const id = state && state.nextSpecies;
+    if (typeof id === 'string' && SPECIES.some((s) => s.id === id)) return speciesById(id);
+    const n = state && typeof state.nextIndex === 'number' && Number.isFinite(state.nextIndex) ? state.nextIndex : 0;
+    return speciesFor(n);
+  }
+  /** 0.3.8: the species of the next tree. Every species you do not own yet comes first (random order); once you own
+      them all, any species except the one just planted. rng() returns [0, 1) and is passed in so tests can fix it. */
+  function pickNextSpecies(garden, lastSpecies, rng) {
+    const roll = typeof rng === 'function' ? rng : Math.random;
+    const list = Array.isArray(garden) ? garden : [];
+    const owned = new Set(list.filter((t) => t && typeof t.species === 'string').map((t) => t.species));
+    const missing = SPECIES.filter((s) => !owned.has(s.id));
+    let pool = missing;
+    if (!pool.length) pool = SPECIES.filter((s) => s.id !== lastSpecies);
+    if (!pool.length) pool = SPECIES;
+    const i = Math.min(pool.length - 1, Math.max(0, Math.floor(roll() * pool.length)));
+    return pool[i];
+  }
+
+  /** 0.3.8 (My Garden, Garden collection): every species with how many trees of it you have planted, and which one
+      is growing now. No fixed order and no raindrop price per species. */
   function unlockList(state) {
     const garden = Array.isArray(state && state.garden) ? state.garden : [];
-    const next = state && typeof state.nextIndex === 'number' ? state.nextIndex : 0;
-    const growingId = speciesFor(next).id;
-    return SPECIES.map((sp, i) => {
-      const unlocked = garden.some((t) => t && t.species === sp.id);
-      return { id: sp.id, name: sp.name, need: costFor(i), unlocked, growing: !unlocked && sp.id === growingId };
+    const growingId = currentSpecies(state).id;
+    return SPECIES.map((sp) => {
+      const count = garden.filter((t) => t && t.species === sp.id).length;
+      return { id: sp.id, name: sp.name, count, unlocked: count > 0, growing: sp.id === growingId };
     });
   }
-  /** 0.3.6: the view-only sample garden (5 trees). Built in memory each time it is shown; never saved anywhere. */
+  /** 0.3.6: the view-only sample garden (5 trees). Built in memory each time it is shown; never saved anywhere.
+      0.3.8: the growing tree is always the lemon, so the picture is the same every time. */
   function sampleGarden(now) {
     const t = typeof now === 'number' ? now : Date.now();
-    const ids = ['oak', 'pine', 'cherry', 'birch', 'jacaranda']; // the first five species, in the order the rules unlock them
+    const ids = ['oak', 'pine', 'cherry', 'birch', 'jacaranda'];
     const garden = ids.map((species, i) => ({ species, plantedAt: t - (ids.length - i) * 2 * 86400000 }));
-    return Object.assign(defaultState(), { garden, nextIndex: garden.length, drops: 12, totalDrops: 112 });
+    return Object.assign(defaultState(), { garden, nextIndex: garden.length, nextSpecies: 'lemon', drops: 12, totalDrops: 112 });
   }
 
   function defaultState() {
@@ -67,6 +90,7 @@
       totalDrops: 0,
       garden: [], // [{ species, plantedAt }]
       nextIndex: 0, // index of the tree currently growing
+      nextSpecies: null, // 0.3.8: species id of the tree growing now (null: an older save, see currentSpecies)
       wilt: 0, // 0..3, wilt level of the growing tree
       sessions: [], // history, newest first
       session: null, // active focus session
@@ -201,6 +225,7 @@
         ? s.garden.filter((t) => isObj(t) && ids.includes(t.species)).map((t) => ({ species: t.species, plantedAt: isTime(t.plantedAt) ? t.plantedAt : 0 })).slice(0, 2000)
         : [],
       nextIndex: toInt(s.nextIndex, 0, 1e6),
+      nextSpecies: ids.includes(s.nextSpecies) ? s.nextSpecies : null,
       wilt: toInt(s.wilt, 0, MAX_WILT),
       sessions: Array.isArray(s.sessions) ? s.sessions.map(cleanRecord).filter(Boolean).slice(0, HISTORY_LIMIT) : [],
       session: cleanSession(s.session),
@@ -280,5 +305,272 @@
     const s = total % 60;
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   }
-  Object.assign(FT, { CONTINUE_MIN_LEFT_MS, unlockList, sampleGarden, CONTINUE_MINUTES, CONTINUE_COST, PAUSE_MINUTES, MAX_PAUSES, sessionLength, pauseLength, continueLength, isPaused, pauseLeft, clockBeforePause, focusElapsed, focusFraction, openWindows, STORAGE_KEY, DURATIONS, PARTIAL_THRESHOLD, MAX_WILT, HISTORY_LIMIT, DEMO_SPEED, SPECIES, DEFAULT_SITES, rewardFor, partialRewardFor, costFor, speciesFor, speciesById, defaultState, normalizeState, dayKey, streaks, isPublicSuffix, normalizeDomain, fmtClock });
+
+
+  // 0.3.8: the pause page keeps the original address only in its own #fragment (never in storage).
+  // RETURN_KEY_LOCK_MS: lock Enter and both Open buttons after the gate appears.
+  // Parser block from RETURN_KEY_LOCK_MS through displayLetter: keep this ext/web copy in sync (do not fork).
+  const RETURN_KEY_LOCK_MS = 700;
+
+  /** Everything after the first '#' of a pause-page address, including a '#' that belongs to the original URL.
+      Do not decodeURIComponent the whole string: a '%23' in a query must stay '%23'. */
+  function rawTargetFromPage(href) {
+    const src = String(href || '');
+    const i = src.indexOf('#');
+    return i < 0 ? '' : src.slice(i + 1);
+  }
+  const readHashTarget = rawTargetFromPage;
+
+  /** True only for http: and https: addresses (javascript:, data:, chrome:, file:, and other schemes are refused). */
+  function isSafeOpenUrl(value) {
+    if (typeof value !== 'string' || !/^https?:\/\//i.test(value)) return false;
+    try {
+      const u = new URL(value);
+      return (u.protocol === 'http:' || u.protocol === 'https:') && !!u.hostname;
+    } catch (e) { return false; }
+  }
+
+  const hostMatchesFn = (typeof hostMatches === 'function')
+    ? hostMatches
+    : (host, domain) => host === domain || host.endsWith('.' + domain);
+
+  /** A return address the pause page may open: http(s), host on the user's list, userinfo stripped,
+      pathname / search / hash kept. */
+  function returnUrl(raw, sites) {
+    if (!isSafeOpenUrl(raw)) return '';
+    try {
+      const u = new URL(raw);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+      const host = u.hostname.replace(/^www\./, '').replace(/\.$/, '');
+      const list = Array.isArray(sites) ? sites : [];
+      const listed = list.filter((d) => hostMatchesFn(host, d)).sort((a, b) => b.length - a.length)[0];
+      if (!listed) return '';
+      u.username = '';
+      u.password = '';
+      return u.protocol + '//' + u.host + u.pathname + u.search + u.hash;
+    } catch (e) { return ''; }
+  }
+
+  function listedDomainOf(url, sites) {
+    try {
+      const host = new URL(url).hostname.replace(/^www\./, '').replace(/\.$/, '');
+      const list = Array.isArray(sites) ? sites : [];
+      return list.filter((d) => hostMatchesFn(host, d)).sort((a, b) => b.length - a.length)[0] || '';
+    } catch (e) { return ''; }
+  }
+
+  /** Host shown on the return card (no leading www.). Prefer the listed domain when one matches. */
+  function displayHost(url, sites) {
+    const listed = listedDomainOf(url, sites);
+    if (listed) return listed;
+    try { return new URL(url).hostname.replace(/^www\./, '').replace(/\.$/, ''); } catch (e) { return ''; }
+  }
+
+  /** First letter of the domain for the letter-avatar (no favicon, no extra permission). */
+  function displayLetter(host) {
+    const ch = String(host || '').replace(/^www\./, '');
+    const m = ch.match(/[A-Za-z0-9]/);
+    return m ? m[0].toUpperCase() : '?';
+  }
+
+  // Display-URL helpers from decodeURIComponentSafe through fitTwoLines: keep this ext/web copy in sync (do not fork).
+  // Display only — navigation and Copy still use the raw URL.
+  function decodeURIComponentSafe(s) {
+    try { return decodeURIComponent(s); } catch (e) { return s; }
+  }
+
+  function decodeQueryPart(s) {
+    return decodeURIComponentSafe(String(s).replace(/\+/g, ' '));
+  }
+
+  /** RFC 3492 punycode → Unicode for a single label (without the xn-- prefix). */
+  function punyDecode(input) {
+    var n = 128, i = 0, bias = 72, output = [];
+    var base = 36, tmin = 1, tmax = 26, damp = 700, skew = 38;
+    var lastDelim = input.lastIndexOf('-');
+    var idx = 0;
+    if (lastDelim >= 0) {
+      for (var j = 0; j < lastDelim; j++) {
+        if (input.charCodeAt(j) > 0x7f) throw new Error('bad punycode');
+        output.push(input.charAt(j));
+      }
+      idx = lastDelim + 1;
+    }
+    function adapt(delta, numPoints, first) {
+      delta = first ? Math.floor(delta / damp) : delta >> 1;
+      delta += Math.floor(delta / numPoints);
+      var k = 0;
+      while (delta > Math.floor(((base - tmin) * tmax) / 2)) {
+        delta = Math.floor(delta / (base - tmin));
+        k += base;
+      }
+      return k + Math.floor(((base - tmin + 1) * delta) / (delta + skew));
+    }
+    function digit(code) {
+      if (code >= 48 && code <= 57) return code - 22;
+      if (code >= 65 && code <= 90) return code - 65;
+      if (code >= 97 && code <= 122) return code - 97;
+      throw new Error('bad punycode');
+    }
+    while (idx < input.length) {
+      var oldi = i, w = 1, k = base;
+      for (;;) {
+        if (idx >= input.length) throw new Error('bad punycode');
+        var d = digit(input.charCodeAt(idx++));
+        if (d > Math.floor((0x7fffffff - i) / w)) throw new Error('bad punycode');
+        i += d * w;
+        var t = k <= bias ? tmin : (k >= bias + tmax ? tmax : k - bias);
+        if (d < t) break;
+        w *= (base - t);
+        k += base;
+      }
+      bias = adapt(i - oldi, output.length + 1, oldi === 0);
+      n += Math.floor(i / (output.length + 1));
+      i = i % (output.length + 1);
+      output.splice(i, 0, String.fromCharCode(n));
+      i++;
+    }
+    return output.join('');
+  }
+
+  /** Host IDN punycode → Unicode for display only. No new library. */
+  function punycodeToUnicode(host) {
+    if (!host) return host;
+    try {
+      return String(host).split('.').map(function (label) {
+        if (!/^xn--/i.test(label)) return label;
+        return punyDecode(label.slice(4));
+      }).join('.');
+    } catch (e) {
+      return host;
+    }
+  }
+
+  function decodePathname(path) {
+    return String(path || '').split('/').map(decodeURIComponentSafe).join('/');
+  }
+
+  function decodeSearch(search) {
+    if (!search) return '';
+    var q = search.charAt(0) === '?' ? search.slice(1) : search;
+    var parts = q.split('&').map(function (pair) {
+      var i = pair.indexOf('=');
+      if (i < 0) return decodeQueryPart(pair);
+      return decodeQueryPart(pair.slice(0, i)) + '=' + decodeQueryPart(pair.slice(i + 1));
+    });
+    return '?' + parts.join('&');
+  }
+
+  function decodeHash(hash) {
+    if (!hash) return '';
+    var h = hash.charAt(0) === '#' ? hash.slice(1) : hash;
+    return '#' + decodeURIComponentSafe(h);
+  }
+
+  function displayPathFromUrl(u) {
+    return decodePathname(u.pathname) + decodeSearch(u.search) + decodeHash(u.hash);
+  }
+
+  /** Path + query + hash, decoded for the URL card. Navigation still uses the raw URL. */
+  function displayPath(raw) {
+    try { return displayPathFromUrl(new URL(raw)); } catch (e) { return String(raw || ''); }
+  }
+
+  /** Full URL decoded for tooltip / expanded view. Host punycode becomes Unicode. */
+  function displayHref(raw) {
+    try {
+      var u = new URL(raw);
+      var host = punycodeToUnicode(u.hostname);
+      var hostPort = host + (u.port ? ':' + u.port : '');
+      return u.protocol + '//' + hostPort + displayPathFromUrl(u);
+    } catch (e) {
+      return String(raw || '');
+    }
+  }
+
+  function snapOutOfPercent(s, i, dir) {
+    if (i <= 0) return 0;
+    if (i >= s.length) return s.length;
+    var p = s.lastIndexOf('%', i);
+    if (p >= 0 && i - p > 0 && i - p <= 2 && /%[0-9A-Fa-f]{0,2}$/.test(s.slice(p, Math.min(s.length, p + 3))) && p + 3 > i) {
+      return dir < 0 ? p : Math.min(s.length, p + 3);
+    }
+    return i;
+  }
+
+  /** Middle ellipsis, always keep a trailing #fragment. Do not split a leftover %XX sequence. */
+  function truncateMiddleKeepHash(s, maxChars) {
+    s = String(s || '');
+    if (!(maxChars > 0)) return '…';
+    var hash = '', h = s.indexOf('#');
+    if (h >= 0) { hash = s.slice(h); s = s.slice(0, h); }
+    if (s.length + hash.length <= maxChars) return s + hash;
+    var budget = maxChars - hash.length;
+    if (budget <= 1) return '…' + hash;
+    var inner = budget - 1;
+    var head = Math.max(1, Math.ceil(inner * 0.6));
+    var tail = inner - head;
+    head = snapOutOfPercent(s, head, -1);
+    var tailStart = tail > 0 ? snapOutOfPercent(s, s.length - tail, 1) : s.length;
+    if (head >= tailStart) return s.slice(0, Math.max(1, budget - 1)) + '…' + hash;
+    return s.slice(0, head) + '…' + s.slice(tailStart) + hash;
+  }
+
+  /** Middle-ellipsis a #fragment, always keeping the leading # and a trailing tail when there is room. */
+  function truncateHashKeepEnds(hash, maxChars) {
+    hash = String(hash || '');
+    if (!hash) return '';
+    if (hash.charAt(0) !== '#') hash = '#' + hash;
+    if (!(maxChars > 0)) return '#';
+    if (hash.length <= maxChars) return hash;
+    if (maxChars <= 1) return '#';
+    if (maxChars <= 2) return '#…';
+    var body = hash.slice(1);
+    var room = maxChars - 2;
+    var head = Math.max(1, Math.ceil(room * 0.6));
+    var tail = room - head;
+    if (tail < 1) return '#' + body.slice(0, room) + '…';
+    return '#' + body.slice(0, head) + '…' + body.slice(body.length - tail);
+  }
+
+  /** Fit a display path into at most two lines on el. The expanded dashed box is separate. */
+  function fitTwoLines(el, path) {
+    path = String(path || '');
+    var line = parseFloat(window.getComputedStyle(el).lineHeight) || 16;
+    var fits = function (s) {
+      el.textContent = s;
+      return el.scrollHeight <= line * 2 + 2;
+    };
+    if (fits(path)) return;
+    var lo = 8, hi = path.length, best = truncateMiddleKeepHash(path, 8);
+    while (lo <= hi) {
+      var mid = (lo + hi) >> 1;
+      var cut = truncateMiddleKeepHash(path, mid);
+      if (fits(cut)) { best = cut; lo = mid + 1; } else hi = mid - 1;
+    }
+    if (!fits(best)) {
+      var h = path.indexOf('#');
+      var base = h >= 0 ? path.slice(0, h) : path;
+      var hash = h >= 0 ? path.slice(h) : '';
+      var shortBase = truncateMiddleKeepHash(base, 8);
+      if (!hash) {
+        best = shortBase;
+      } else {
+        best = shortBase + truncateHashKeepEnds(hash, 4);
+        var flo = 2, fhi = hash.length;
+        while (flo <= fhi) {
+          var midh = (flo + fhi) >> 1;
+          var cand = shortBase + truncateHashKeepEnds(hash, midh);
+          if (fits(cand)) { best = cand; flo = midh + 1; } else fhi = midh - 1;
+        }
+        if (!fits(best)) {
+          best = '…' + truncateHashKeepEnds(hash, 4);
+          if (!fits(best)) best = '…#…';
+        }
+      }
+    }
+    el.textContent = best;
+  }
+
+  Object.assign(FT, { RETURN_KEY_LOCK_MS, MS_PER_MIN, rawTargetFromPage, readHashTarget, isSafeOpenUrl, returnUrl, listedDomainOf, displayHost, displayLetter, punycodeToUnicode, displayPath, displayHref, truncateMiddleKeepHash, truncateHashKeepEnds, fitTwoLines,  CONTINUE_MIN_LEFT_MS, unlockList, currentSpecies, pickNextSpecies, sampleGarden, CONTINUE_MINUTES, CONTINUE_COST, PAUSE_MINUTES, MAX_PAUSES, sessionLength, pauseLength, continueLength, isPaused, pauseLeft, clockBeforePause, focusElapsed, focusFraction, openWindows, STORAGE_KEY, DURATIONS, PARTIAL_THRESHOLD, MAX_WILT, HISTORY_LIMIT, DEMO_SPEED, SPECIES, DEFAULT_SITES, rewardFor, partialRewardFor, costFor, speciesFor, speciesById, defaultState, normalizeState, dayKey, streaks, isPublicSuffix, normalizeDomain, fmtClock });
 })();

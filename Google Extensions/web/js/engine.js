@@ -94,14 +94,15 @@
   }
 
   // ---------- rewards ----------
-  function plantWhileAffordable(state, unlocked) {
+  function plantWhileAffordable(state, unlocked, rng) {
     while (state.drops >= FT.costFor(state.nextIndex)) {
-      var species = FT.speciesFor(state.nextIndex).id;
+      var species = FT.currentSpecies(state).id;
       var firstOfKind = !state.garden.some(function (t) { return t.species === species; });
       state.drops -= FT.costFor(state.nextIndex);
       state.garden.push({ species: species, plantedAt: Date.now() });
       state.nextIndex += 1;
       state.wilt = 0;
+      state.nextSpecies = FT.pickNextSpecies(state.garden, species, rng).id; // 0.3.8: the next tree is random
       unlocked.push({ species: species, firstOfKind: firstOfKind });
     }
   }
@@ -113,7 +114,7 @@
    * - ended earlier: "incomplete", no drops from this session and the growing tree wilts one level.
    * Banked drops and planted trees are never taken away.
    */
-  function finish(state, reason) {
+  function finish(state, reason, rng) {
     var s = state.session;
     if (!s) return null;
     var now = Date.now();
@@ -136,7 +137,7 @@
     state.drops += drops;
     state.totalDrops += drops;
     var unlocked = [];
-    plantWhileAffordable(state, unlocked);
+    plantWhileAffordable(state, unlocked, rng);
     var record = {
       id: s.id, minutes: s.minutes,
       focusedMinutes: Math.round(s.minutes * fraction * 10) / 10,
@@ -182,6 +183,12 @@
     start: function (minutes) {
       return mutate(function (st) {
         if (st.session) return;
+        var rng = Math.random;
+        // 0.3.8: a brand-new (or fully planted) garden gets its first random species when the first session starts.
+        // An older save with raindrops already in the tree keeps the species it was growing (FT.currentSpecies).
+        if (!st.nextSpecies && st.drops === 0) {
+          st.nextSpecies = FT.pickNextSpecies(st.garden, st.garden.length ? st.garden[st.garden.length - 1].species : null, rng).id;
+        }
         var m = FT.DURATIONS.indexOf(minutes) >= 0 ? minutes : st.settings.lastMinutes;
         var speed = st.settings.demo ? FT.DEMO_SPEED : 1;
         var startedAt = Date.now();

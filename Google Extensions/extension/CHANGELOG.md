@@ -1,6 +1,15 @@
 # Changelog
 
-## 0.3.7 (not published)
+## 0.3.8 (this package; not yet the Store version)
+
+- **After a session ends:** the pause page stays on that tab and shows "The gate is open." A primary "Open [domain]" button opens the exact original address (http and https only); "Open my garden" returns to the garden. There is no automatic redirect, including when the session ends on its own (this replaces the old 1.5-second auto-open). The site is shown with the first letter of its domain (no favicon, no new permission). Enter and Space are ignored for 700 ms so a leftover key press does not open the site. The address is held only in the page's `#fragment`, never stored or sent, and any `#` fragment of the original address is kept. Block rules are removed before the site is opened.
+- **Privacy:** `PRIVACY.md`, the policy page and `web/PRIVACY.md` now say the same thing for 0.3.8, including how the return address is held only in the page hash. They also state that QFlou is available on the Chrome Web Store (the listing may still show an earlier version until 0.3.8 is submitted). If you have removed a site from your list after the return card appeared, "Open [site]" is withdrawn and only "Open my garden" remains.
+- **Open [domain]:** the current site list is read again at click time. If the host is no longer listed, or the locked address no longer matches the list, the site is not opened; only "Open my garden" remains. If that list cannot be read, the site is not opened and the card says "Couldn't open the site yet. Try again."
+- **Random tree species and "Garden collection":** the next tree is picked at random. Until all 6 species are in your garden it is always one you do not have yet; after that, any species except the one just planted. The list under the title is now "Garden collection": each species shows **Growing now**, **Unlocked** / **Unlocked · N planted** or **Not yet planted**, with no fixed raindrop number per species (the cost of each tree is unchanged). A tree already growing when you update keeps its species. The view-only sample garden always grows a lemon tree. One optional field (`nextSpecies`) is added to your saved data and export file; schema version stays 1 and older files still import.
+- No new permissions, no network requests, same `flowtab-*` keys and export schema (version 1).
+
+
+## 0.3.7 (Chrome Web Store)
 
 - **Trees to unlock:** a tree you haven't unlocked yet is now a dark silhouette of its own picture (same shape, colours hidden), on a dashed grey chip, for both the two bundled pictures and the drawn trees. Unlocked trees stay in full colour on a green chip; the tree that is growing now stays in full colour on a soft blue chip, with "Growing now" in blue. Only CSS changed; nothing new is stored.
 - **Privacy:** `PRIVACY.md`, the policy page `web/privacy/index.html` and the new `web/PRIVACY.md` now say the same thing for 0.3.7: Tab guard (no addresses or browsing history, only the domain names you type), `guardPrev` (one tab id in `chrome.storage.session`), notifications (optional), the view-only sample garden, export/import (`flowtab-export`, 5 MB limit, `flowtab-backup` restore that swaps), bundled artwork, and the website demo (`flowtab-web`, the old `flowtab-web-sample` key removed on load).

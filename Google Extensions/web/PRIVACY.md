@@ -1,6 +1,6 @@
 # QFlou: Privacy Policy
 
-*Chrome extension by Minh Quan · Applies to version 0.3.7 and later (called Flow Tab up to 0.3.3) · Last updated: 27 November 2026*
+*Chrome extension by Minh Quan · Applies to version 0.3.8 and later (called Flow Tab up to 0.3.3) · Last updated: 7 December 2026*
 
 > The same policy as the page `privacy/index.html` (this file is the Markdown copy for reading in the repository).
 
@@ -8,7 +8,7 @@
 
 ## What QFlou is
 
-QFlou is a Chrome extension that replaces your New Tab page with a focus timer and a garden that grows when you finish focus sessions. While a session is running, it shows a gentle pause page instead of the distracting websites you chose.
+QFlou is a Chrome extension that replaces your New Tab page with a focus timer and a garden that grows when you finish focus sessions. While a session is running, it shows a gentle pause page instead of the distracting websites you chose. It is available on the [Chrome Web Store](https://chromewebstore.google.com/detail/ippmddlmfmfnfknhgodnebpnechgkeil). This policy applies to version 0.3.8 and later; the Store listing may still show an earlier version until 0.3.8 is submitted there.
 
 ## Data QFlou stores, and where
 
@@ -25,7 +25,7 @@ All data is stored locally in your browser using Chrome's extension storage (`ch
 
 ## Sample garden
 
-“See a sample garden” shows a view-only garden built in the page's memory. It does not read or change your real data and is never saved. Since 0.3.7, trees you have not unlocked yet are drawn as dark silhouettes in “Trees to unlock”; that is only how the page draws them, and nothing new is stored.
+“See a sample garden” shows a view-only garden built in the page's memory. It does not read or change your real data and is never saved. Since 0.3.7, trees you have not unlocked yet are drawn as dark silhouettes in “Garden collection”; that is only how the page draws them, and nothing new is stored.
 
 ## Exporting and importing your data
 
@@ -33,7 +33,7 @@ In Settings, “Export data” saves your site list, settings, garden and sessio
 
 ## How QFlou touches your tabs
 
-- **The address you tried to open** is passed to the pause page in that page's own address (the part after `#`). That way “Continue anyway” can take you back to it. It is never saved or sent anywhere.
+- **The address you tried to open** is passed to the pause page in that page's own address (the part after `#`) only. It is never saved in storage and never sent anywhere. After a session ends, that same tab offers “Open [site]” (the exact original address, including any `#` fragment) or “Open my garden”; only `http:` and `https:` addresses are opened, and only if the site is still on your list when you press “Open [site]”. If you have removed it, that button is withdrawn and only “Open my garden” remains. Leaving the page discards the address.
 - **Tab guard:** during a focus session, when you switch to a tab or a window that shows a site on your list (also one opened before the session), QFlou sends that tab to the pause page, unless a break is running. Chrome only tells QFlou the address of tabs on sites you allowed, because it has no general access to your tabs. Other tabs, New Tab and `chrome://` pages are never touched. QFlou does not save the address and does not record which tabs you switch between: no addresses, no browsing history.
 - **When the 5-minute “Continue anyway” break ends**, QFlou looks for tabs that are still on a listed site and sends them back to the pause page. It can only find tabs on sites you allowed. Nothing about those tabs is stored.
 
@@ -47,7 +47,7 @@ QFlou makes no network requests and loads no remote code. Its security policy (`
 
 ## Permissions and why they are needed
 
-QFlou asks only for what it needs, and version 0.3.7 adds no new permission.
+QFlou asks only for what it needs, and version 0.3.8 adds no new permission.
 
 | | |
 |---|---|

@@ -278,6 +278,7 @@ main { position: relative; z-index: 1; padding: 0 36px 40px; }
 
 @media (prefers-reduced-motion: reduce) {
   .cloud, .stage__island, .stage__trees, .growing, .tree .canopy, .growing .canopy, .meter__fill::after { animation: none !important; }
+  .tree.is-new .tree__btn, .tree.is-new::after { animation: none !important; }
   .stage__rain { display: none; }
   .unlock .stage-svg { animation: none !important; opacity: 0; }
   .unlock .s4 { opacity: 1; }
@@ -310,7 +311,7 @@ main { position: relative; z-index: 1; padding: 0 36px 40px; }
 .noscript { max-width: 520px; margin: 40px auto; padding: 16px 20px; background: #fff; border-radius: 16px; text-align: center; }
 
 /* simulated pause screen (from the extension's blocked page) */
-.pause-dialog { border: 0; padding: 0; background: transparent; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: visible; }
+.pause-dialog { border: 0; padding: 12px 0 0; background: transparent; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain; }
 .pause-dialog::backdrop { background: radial-gradient(120% 90% at 50% 0%, rgba(251, 253, 242, .97), rgba(243, 247, 225, .97) 60%, rgba(234, 241, 204, .97)); }
 .pause-dialog[open] { animation: dialogIn .45s var(--ease-spring); }
 .pause { text-align: center; padding: 40px 36px 32px; margin-top: 96px; }
@@ -322,6 +323,39 @@ main { position: relative; z-index: 1; padding: 0 36px 40px; }
 .pause__text strong { color: var(--ink); }
 .pause__actions { display: grid; gap: 12px; margin-top: 26px; }
 .pause__note { margin-top: 18px; font-size: 13px; color: var(--muted); }
+
+/* 0.3.8: "The gate is open." return card (after End session or a natural end). */
+.end-rows { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 0; text-align: left; border: 1.5px solid #D7DCC8; border-radius: 16px; overflow: hidden; background: #FBFCF6; }
+.end-rows li { display: flex; justify-content: space-between; gap: 16px; padding: 12px 16px; font-size: 14px; color: var(--ink); border-top: 1px dashed #E1E5D4; }
+.end-rows li:first-child { border-top: 0; }
+.end-rows li b { font-weight: 700; white-space: nowrap; }
+.end-rows li .is-ok { color: var(--green-strong); }
+.end-rows li .is-kept { color: #2A6FB5; }
+.end-rows .end-rows__sub { display: block; font-size: 12px; color: var(--muted); font-weight: 400; margin-top: 2px; }
+.site-chip { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 18px; padding: 12px 14px; border-radius: var(--radius-chip); background: var(--chip-bg); text-align: left; }
+.site-chip__letter { flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--chip-btn-bg); color: var(--green-strong); font-weight: 700; font-size: 18px; display: grid; place-items: center; }
+.site-chip__meta { min-width: 0; flex: 1; display: grid; gap: 2px; }
+.site-chip__meta strong { font-size: 15px; color: var(--ink); }
+.site-chip__url { display: block; width: 100%; margin: 0; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; line-height: 1.4; color: var(--muted); text-align: left; cursor: pointer; overflow: hidden; word-break: break-word; max-height: calc(1.4em * 2); }
+.site-chip__copy { flex: none; min-height: var(--touch); min-width: 76px; padding: 8px 12px; border: 0; border-radius: 12px; background: var(--chip-btn-bg); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.site-chip__copy:hover { background: var(--chip-btn-hover); }
+.site-chip__full { flex: 1 1 100%; margin: 4px 0 0; padding: 8px 10px; border: 1.5px dashed var(--chip-dash); border-radius: 10px; font-size: 12px; line-height: 1.4; color: var(--ink); word-break: break-word; }
+.site-chip__full[hidden] { display: none; }
+@media (max-width: 420px) { .site-chip__url { font-size: 11px; } }
+.gate-missing { margin-top: 16px; padding: 10px 14px; border-radius: 12px; background: var(--banner-bg); color: var(--ink); font-size: 14px; }
+.pause.is-gate .pause__drop { animation: none; }
+.pause.is-gate .steam { display: none; }
+.pause.is-gate .drop-eyes-open { display: none; }
+.pause.is-gate .drop-eyes-rest { display: block; }
+.drop-eyes-rest { display: none; }
+.gate-doors { width: 72px; height: 44px; margin: 8px auto 0; position: relative; }
+.gate-doors__leaf { position: absolute; top: 0; width: 30px; height: 44px; background: linear-gradient(#C9A36A, #A67C3D); border: 1.5px solid #6F4E22; border-radius: 4px; transform-origin: 0 50%; }
+.gate-doors__leaf--l { left: 4px; transform-origin: 0 50%; transform: perspective(120px) rotateY(-18deg); }
+.gate-doors__leaf--r { right: 4px; transform-origin: 100% 50%; transform: perspective(120px) rotateY(18deg); }
+@media (prefers-reduced-motion: reduce) {
+  .gate-doors__leaf--l, .gate-doors__leaf--r { transform: perspective(120px) rotateY(0deg); }
+}
+
 .steam { position: absolute; left: 50%; top: 10px; width: 60px; height: 40px; transform: translateX(-50%); pointer-events: none; }
 .steam i { position: absolute; bottom: 0; width: 10px; height: 10px; border-radius: 50%; background: #BFE0F8; opacity: 0; }
 .steam i:nth-child(1) { left: 10px; } .steam i:nth-child(2) { left: 25px; } .steam i:nth-child(3) { left: 40px; }
@@ -434,3 +468,11 @@ body.is-sample #dropPill, body.is-sample #streakPill, body.is-sample #streakTip 
 .tree:focus-visible .tree__tip { opacity: 1; transform: translate(-50%, 0); z-index: 60; }
 .fs-again { margin: -4px 0 10px; font-size: 13px; }
 .dialog__actions--stack { flex-direction: column; align-items: stretch; }
+
+.session-banner { display: flex; align-items: flex-start; gap: 12px; margin: 10px 4px 0; padding: 12px 12px 12px 16px; border-radius: var(--radius-chip); background: var(--banner-bg); color: var(--ink); }
+.session-banner[hidden] { display: none; }
+.session-banner__text { flex: 1; min-width: 0; }
+.session-banner__text .eyebrow { margin: 0 0 2px; }
+.session-banner__text p { margin: 0; font-size: 14px; line-height: 1.45; }
+.session-banner__close { flex: none; width: var(--touch); height: var(--touch); margin: -6px -4px 0 0; border: 0; border-radius: 12px; background: transparent; color: var(--ink); font-size: 22px; line-height: 1; cursor: pointer; }
+.session-banner__close:hover { background: var(--banner-btn-hover); }

@@ -4,9 +4,9 @@ QFlou is a Chrome extension that replaces the New Tab page with a focus timer an
 
 **In short:** everything stays in Chrome on your computer. There is no server, no account, no analytics, no ads and no tracking. QFlou makes no network requests, runs no remotely hosted code, injects no scripts into the pages you visit, and never records your browsing history.
 
-> This file documents version 0.3.7 (same text as the policy page `web/privacy/index.html` and `web/PRIVACY.md`, with more technical detail). QFlou (called Flow Tab up to 0.3.3) is **not published**. The planned release is **unlisted** on the Chrome Web Store.
+> This file documents version 0.3.8 (same text as the policy page `web/privacy/index.html` and `web/PRIVACY.md`, with more technical detail). QFlou (called Flow Tab up to 0.3.3) is available on the [Chrome Web Store](https://chromewebstore.google.com/detail/ippmddlmfmfnfknhgodnebpnechgkeil). This package is version 0.3.8; the Store listing may still show an earlier version until 0.3.8 is submitted there.
 >
-> A standalone privacy-policy page has been prepared for GitHub Pages but **not published**; it is not part of the extension package (in the GitHub repo it is `web/privacy/index.html`).
+> A standalone privacy-policy page is already on GitHub Pages with the 0.3.7 policy. The 0.3.8 wording in this package has not been published there, and this package is not the Store version. That Pages page is not part of the extension package (in the GitHub repo it is `web/privacy/index.html`).
 
 ## Permissions, one by one
 
@@ -21,7 +21,7 @@ QFlou is a Chrome extension that replaces the New Tab page with a focus timer an
 | `web_accessible_resources`: `blocked.html` only, `matches: ["<all_urls>"]`, `use_dynamic_url: true` | not a permission | Lets Chrome load the pause page as the target of the redirect. See "Why `blocked.html` is web-accessible on `<all_urls>`" below. | none |
 | `chrome_url_overrides.newtab` | not a permission | The New Tab page is your garden. QFlou does not change your search engine or home page. | none |
 
-**No new permissions in 0.3.7:** the list above is the same as in 0.3.6.
+**No new permissions in 0.3.8:** the list above is the same as in 0.3.7.
 
 **Not used:** `tabs`, `history`, `scripting`, `webRequest`, `cookies`, content scripts, `host_permissions` granted at install, `<all_urls>` as a permission, remote code.
 
@@ -47,7 +47,7 @@ QFlou is a Chrome extension that replaces the New Tab page with a focus timer an
 
 - **Tab guard (0.3.5).** While a focus session runs and no break is on, the background script listens for "you switched to a tab" (`chrome.tabs.onActivated`) and "you switched to a window" (`chrome.windows.onFocusChanged`). It then asks Chrome for that one tab (`chrome.tabs.get` / `chrome.tabs.query({ active: true })`). **Without the `tabs` permission, Chrome only reveals the address of tabs on sites you allowed** (checked with a real Chromium test before building this). For every other tab, New Tab and `chrome://` pages, QFlou gets no address and does nothing. If the tab shows a listed site, it is sent to the pause page with `chrome.tabs.update`. The address is not stored and the switch is not recorded: the only note kept is the id of the last tab you were on that is not a listed site, overwritten on every switch, so "Back to focus" can return you there (see `guardPrev` below).
 - **When the shared 5-minute "Continue anyway" break runs out**, the background script looks for tabs that are still on a listed site and sends them back to the pause page ("Your 5-minute break is up."). It uses `chrome.tabs.query({ url: <the site's pattern> })`, which without the `tabs` permission only matches, and only reveals the address of, sites you allowed. Nothing about those tabs is stored.
-- **The address you tried to open** travels to the pause page inside the page's own `#fragment`, so "Continue anyway" and "Open this site" can take you back to it. It is never saved or sent anywhere.
+- **The address you tried to open** travels to the pause page inside the page's own `#fragment` only (the part after `#` in that tab's address). It is never saved in storage and never sent anywhere. After a session ends, the same tab offers "Open [site]" (the exact original address, including any `#` fragment) or "Open my garden"; only `http:` and `https:` addresses are opened, and only if the site is still on your list when you press "Open [site]". If you have removed it, that button is withdrawn and only "Open my garden" remains. Leaving the page discards the address.
 
 ## What is stored
 
@@ -67,7 +67,7 @@ In `chrome.storage.session` (memory only): `openWindows` (whether the "Continue 
 
 **Sample garden (0.3.6):** the sample garden you can open from My Garden is a view-only picture built in the page's memory; nothing about it is read from or written to storage, and your real data is never touched. Full-screen focus uses the standard full-screen feature of the page (no permission, nothing stored).
 
-**Artwork:** all artwork is bundled with QFlou, including the two tree pictures in `assets/trees/` from the Flow case study (credited to kwan & Lou; see `assets/ASSETS.md`); nothing is fetched at runtime. Since 0.3.7, trees you haven't unlocked yet are shown as dark silhouettes in "Trees to unlock": this is only how the page draws them, and nothing new is stored.
+**Artwork:** all artwork is bundled with QFlou, including the two tree pictures in `assets/trees/` from the Flow case study (credited to kwan & Lou; see `assets/ASSETS.md`); nothing is fetched at runtime. Since 0.3.7, trees you haven't unlocked yet are shown as dark silhouettes in "Garden collection": this is only how the page draws them, and nothing new is stored.
 
 Since 0.3.2 there is no demo mode and no stored sample garden. Data left by an older test build (a `flowtab-sample` key, demo-mode sessions or the demo switch inside `flowtab`) is removed the first time a QFlou page opens, and raindrops earned in demo mode are taken off the counts. Since 0.3.3 only demo raindrops still in the bank are taken off: raindrops that went into trees count as demo raindrops first, so real raindrops are never removed (never below 0; trees stay).
 
