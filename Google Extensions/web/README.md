@@ -1,6 +1,8 @@
 # QFlou (bản website tĩnh) 🌱
 
-> **0.3.7:** trong "Trees to unlock", cây còn khoá hiện thành **bóng tối** (silhouette) từ chính hình của cây (giữ dáng cây, ẩn màu), trên nền xám viền nét đứt; cây đã mở và cây đang lớn giữ đủ màu (nền xanh lá / nền xanh dương nhạt). Chính sách quyền riêng tư (`privacy/index.html`) cập nhật cho 0.3.7, có thêm bản Markdown `PRIVACY.md` cùng nội dung. Không thêm quyền, không gọi mạng.
+> **0.3.8 (luồng yêu cầu mới):** Settings có thẻ **Focus and sound**: **Start focus in full screen** (mặc định tắt; bật thì Start vào toàn màn hình như trước, áp dụng từ phiên sau) và **Play a sound when focus ends** (mặc định tắt; mức Low / Medium / High, nút Preview). Âm giọt nước tạo bằng Web Audio ngay trong trang (không có file âm thanh, không tải gì), phát một lần khi phiên hoàn thành lúc trang đang mở; kết thúc sớm hoặc mở lại trang sau giờ thì không phát. Banner "+N raindrops" không hiện lại sau khi bạn đã đóng hộp kết quả. Các lựa chọn lưu trong `flowtab-web` (localStorage). Nút "Back to browser" và dấu ✓ trên nút toolbar chỉ có ở extension.
+>
+> **0.3.8:** sau khi kết thúc phiên (hoặc hết giờ), màn hình tạm dừng (mô phỏng) hiện **"The gate is open."** với "Open [domain]" / "Open my garden", không tự chuyển trang. Cùng chính sách riêng tư 0.3.8 (địa chỉ chỉ nằm trong `#` của trang, không lưu, không gửi). QFlou có trên Chrome Web Store (https://chromewebstore.google.com/detail/ippmddlmfmfnfknhgodnebpnechgkeil); listing có thể vẫn hiện bản trước. Bản website này đi với gói 0.3.8, chưa phải bản Store, và không nói 0.3.8 đã được đưa lên GitHub Pages. **0.3.7:** trong "Trees to unlock", cây còn khoá hiện thành **bóng tối** (silhouette) từ chính hình của cây (giữ dáng cây, ẩn màu), trên nền xám viền nét đứt; cây đã mở và cây đang lớn giữ đủ màu (nền xanh lá / nền xanh dương nhạt). Chính sách quyền riêng tư (`privacy/index.html`) cập nhật cho 0.3.7, có thêm bản Markdown `PRIVACY.md` cùng nội dung. Không thêm quyền, không gọi mạng.
 >
 > **0.3.6:** bản web cập nhật theo extension: **danh sách cây mở khoá** (tên cây, số raindrop cần, đã mở/đang lớn/khoá) thay cho dòng "Home garden · N trees", **vườn đầy thì cây tự thu nhỏ** (không mất cây nào, bấm vào cây để xem tên và ngày trồng), **focus toàn màn hình** (bấm Start là vào full screen; thoát full screen giữa phiên thì hiện màn tạm dừng như "Simulate a distraction", có thêm nút **End session**; thoát full screen không tốn gì, chỉ Continue anyway mới trừ), **vườn mẫu chỉ để xem** (5 cây, không lưu gì vào `localStorage`) và **My Journey chỉ hiện dữ liệu thật** (nút Real · Demo bị ẩn, code giữ sau cờ `JOURNEY_MODE_SWITCH`). Công tắc thông báo "cây lớn xong" chỉ có trong extension (website không dùng Notification). Ảnh Meadow Oak và Morning Pine lấy từ file Figma case study Flow, xem `assets/ASSETS.md`.
 >
@@ -37,7 +39,7 @@ Hai cách mở lưu dữ liệu **riêng** với nhau, vì `file://` và `http:/
 
 - **Khu vườn (My Garden).**
   - Một đảo vườn lơ lửng. Cây đang lớn đi qua 4 giai đoạn Seed → Sprout → Sapling → Young tree, kèm thanh tiến độ raindrops.
-  - Cây lần lượt cần 10, 15, 20, 25, rồi 30 raindrops. Có 6 loài cây, vẽ tay bằng SVG.
+  - Cây lần lượt cần 10, 15, 20, 25, rồi 30 raindrops. Có 6 loài cây, vẽ tay bằng SVG. Loài của cây kế tiếp được chọn ngẫu nhiên (0.3.8): chưa đủ 6 loài thì luôn là loài chưa có; đủ rồi thì bất kỳ loài nào trừ loài vừa trồng. Danh sách dưới tiêu đề giờ là "Garden collection" (Growing now / Unlocked · N planted / Not yet planted), không còn số raindrop cố định theo loài.
 - **Phiên focus 10 / 20 / 30 / 60 phút**, thưởng lần lượt **2 / 4 / 6 / 12 raindrops** (cứ 5 phút được 1 raindrop). Nút bắt đầu ghi rõ thời lượng, ví dụ "Start 60-min focus".
 - **Nhớ thời lượng đã chọn.** Lựa chọn được lưu ngay khi bấm, mở lại trang vẫn giữ nguyên, và các tab khác tự cập nhật theo.
 - **Hẹn giờ không mất khi reload hay đóng tab.**
@@ -121,15 +123,15 @@ Hai cách mở lưu dữ liệu **riêng** với nhau, vì `file://` và `http:/
 
 ## Khi deploy (chưa làm): bắt buộc gửi HTTP header
 
-- **`_headers` là bắt buộc, không phải tuỳ chọn.** `frame-ancestors` (chống nhúng iframe, tức clickjacking) và HSTS **chỉ có tác dụng khi gửi bằng HTTP header thật**. Trình duyệt bỏ qua `frame-ancestors` nếu nó nằm trong thẻ `<meta>`, còn HSTS phải là header gửi qua HTTPS.
+- **`_headers` chỉ có tác dụng trên host đọc được file này** (Netlify, Cloudflare Pages, hoặc cấu hình nginx/Apache/Vercel tương đương). **GitHub Pages không đọc `_headers` và không cho đặt header tuỳ ý**, nên không gửi được `Content-Security-Policy` (kèm `frame-ancestors 'none'`), `X-Frame-Options`, hay HSTS do mình đặt (Pages vẫn gửi HSTS của GitHub). Thẻ `<meta http-equiv="Content-Security-Policy">` trên trang **không thể** gắn `frame-ancestors` hay `X-Frame-Options` — trình duyệt bỏ qua các chỉ thị đó khi chúng nằm trong meta. Vì vậy bản demo trên GitHub Pages **có thể bị nhúng iframe**; đây là giới hạn của host, không phải thiếu sót trong file `_headers`. Muốn chống clickjacking thật sự, hãy deploy lên host gửi được các header trong `_headers`.
 - **File mẫu `_headers`** (định dạng Netlify / Cloudflare Pages) có sẵn các header sau:
   - CSP kèm `frame-ancestors 'none'`;
   - `Strict-Transport-Security`, mặc định không có `includeSubDomains`. Chỉ thêm khi mọi subdomain đều chạy HTTPS;
   - `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`;
   - `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy: same-origin`, `Permissions-Policy`.
 - **Với host khác** (nginx, Apache, Vercel…), hãy đặt các header tương tự trong cấu hình của host đó.
-- **Chỉ upload:** `index.html`, `css/`, `js/`, `fonts/`, `icons/`, `assets/` (2 ảnh cây trong "Trees to unlock") và `privacy/` (trang chính sách, link "Privacy" ở cuối trang).
-- **Đừng upload** `README.md`, `PRIVACY.md`, `CHANGELOG-VONG-2.md`, `_headers` (trừ khi host đọc được file này) và `screenshots/`, vì trên host thường chúng sẽ bị public như file bình thường.
+- **Chỉ upload lên thư mục public của host (kể cả GitHub Pages):** `index.html`, `css/`, `js/`, `fonts/`, `icons/`, `assets/` (2 ảnh cây trong "Garden collection") và `privacy/` (trang chính sách, file `index.html` + `privacy.css` trong thư mục đó, link "Privacy" ở cuối trang). Danh sách này cũng nằm trong `FILES-TO-PUBLISH.txt`.
+- **Đừng đưa vào thư mục public:** `README.md`, `PRIVACY.md`, `CHANGELOG-VONG-2.md`, `FILES-TO-PUBLISH.txt`, `_headers` (trừ khi host đọc được file này và không phục vụ nó như file tĩnh) và `screenshots/`. Nếu upload cả thư mục, các file Markdown sẽ hiện public (đường dẫn trực tiếp trả 200). `PRIVACY.md` chỉ là bản Markdown của cùng chính sách, dành cho gói mã nguồn, không phải trang web.
 
 ## Khác với bản extension
 
@@ -159,7 +161,7 @@ js/app.js          Giao diện
 fonts/             Font WOFF2 và OFL.txt
 icons/icon32.png   Favicon
 privacy/           Chính sách quyền riêng tư của extension (index.html + privacy.css), link "Privacy" ở cuối trang
-PRIVACY.md         Bản Markdown của cùng chính sách (0.3.7)
+PRIVACY.md         Bản Markdown của cùng chính sách (0.3.8)
 _headers           Mẫu HTTP header bảo mật khi deploy
 CHANGELOG-VONG-2.md  Thay đổi vòng 2 (Continue 5 phút, Pause 5 min)
 screenshots/       Ảnh chụp ở 1440 và 390px (không có trong zip)
@@ -176,7 +178,7 @@ screenshots/       Ảnh chụp ở 1440 và 390px (không có trong zip)
 
 - **Không chặn trang thật.** Một website không thể và không nên chặn trang khác, nên màn tạm dừng và "trang mở 5 phút" của Continue anyway chỉ là mô phỏng (không tải trang nào).
 - **Đóng tab suốt phiên vẫn được tính Completed**, miễn là bạn quay lại sau giờ kết thúc. Lý do là web không chạy nền được, và cách này giống quy tắc của extension ("đóng trình duyệt sau giờ kết thúc vẫn tính hoàn thành").
-- **Không có thông báo hay âm thanh khi hết giờ.** Kết quả chỉ hiện khi trang đang mở hoặc khi bạn mở lại trang.
+- **Không có thông báo khi hết giờ; âm thanh là tuỳ chọn (0.3.8).** Kết quả chỉ hiện khi trang đang mở hoặc khi bạn mở lại trang. Âm giọt nước (nếu bật) chỉ phát khi trang đang mở lúc hết giờ; trình duyệt chạy chậm tab nền nên nếu hết giờ phát hiện trễ hơn 1 phút thì bỏ qua âm. Trình duyệt có thể chặn âm nếu bạn chưa bấm vào trang lần nào.
 - **Hẹn giờ dựa vào đồng hồ hệ thống.** Đổi giờ máy có thể làm sai thời gian của phiên, dù app không còn hiện số âm. Lùi giờ chỉ làm phiên dài thêm, và pause bị lùi giờ thì được trả lại lượt, nên không ai được lợi từ việc đổi giờ.
 - **Mỗi origin có dữ liệu riêng**, và xoá dữ liệu trình duyệt thì mất vườn. Không có backup hay đồng bộ giữa các máy.
 - **Danh sách public suffix rút gọn**, ví dụ chặn `co.uk` và `com.vn` nhưng không có đủ toàn bộ PSL. Tên miền quốc tế hiển thị dạng punycode.

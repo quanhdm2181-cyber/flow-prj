@@ -127,15 +127,27 @@
     return result;
   }
 
+  /** 0.3.8: like mutate, for changes that pick a random species. mutate runs the change twice (in memory, then again
+      on the fresh stored copy), so the random numbers (128, far more than one change ever uses) are drawn once here and both runs read the same ones. */
+  function mutateRand(fn) {
+    var rolls = Array.from({ length: 128 }, Math.random);
+    return mutate(function (st) {
+      var ri = 0;
+      var rng = function () { return ri < rolls.length ? rolls[ri++] : Math.random(); };
+      return fn(st, rng);
+    });
+  }
+
   // ---------- rewards ----------
-  function plantWhileAffordable(state, unlocked) {
+  function plantWhileAffordable(state, unlocked, rng) {
     while (state.drops >= FT.costFor(state.nextIndex)) {
-      var species = FT.speciesFor(state.nextIndex).id;
+      var species = FT.currentSpecies(state).id;
       var firstOfKind = !state.garden.some(function (t) { return t.species === species; });
       state.drops -= FT.costFor(state.nextIndex);
       state.garden.push({ species: species, plantedAt: Date.now() });
       state.nextIndex += 1;
       state.wilt = 0;
+      state.nextSpecies = FT.pickNextSpecies(state.garden, species, rng).id; // 0.3.8: the next tree is random
       unlocked.push({ species: species, firstOfKind: firstOfKind });
     }
   }
@@ -148,7 +160,7 @@
    *   (0.3.3: not a seed at 0%, which has nothing to lose).
    * Banked drops and planted trees are never taken away.
    */
-  function finish(state, reason) {
+  function finish(state, reason, rng) {
     var s = state.session;
     if (!s) return null;
     var now = Date.now();
@@ -166,7 +178,7 @@
     state.drops += drops;
     state.totalDrops += drops;
     var unlocked = [];
-    plantWhileAffordable(state, unlocked);
+    plantWhileAffordable(state, unlocked, rng);
     var record = {
       id: s.id, minutes: s.minutes,
       focusedMinutes: FT.focusedMinutes(s.minutes, fraction), // 0.3.2: the one shared cut, see FT.focusedMinutes
@@ -201,13 +213,18 @@
       // before running the (empty) change and saves it; the UI's tick() relies on this.
       if (st.session && FT.clockBeforePause(st.session, Date.now())) return mutate(function () {});
       if (st.session && Date.now() >= st.session.endsAt) {
-        return mutate(function (x) { if (x.session && Date.now() >= x.session.endsAt) finish(x, 'completed'); });
+        return mutateRand(function (x, rng) { if (x.session && Date.now() >= x.session.endsAt) finish(x, 'completed', rng); });
       }
       return st;
     },
     start: function (minutes) {
-      return mutate(function (st) {
+      return mutateRand(function (st, rng) {
         if (st.session) return;
+        // 0.3.8: a brand-new (or fully planted) garden gets its first random species when the first session starts.
+        // An older save with raindrops already in the tree keeps the species it was growing (FT.currentSpecies).
+        if (!st.nextSpecies && st.drops === 0) {
+          st.nextSpecies = FT.pickNextSpecies(st.garden, st.garden.length ? st.garden[st.garden.length - 1].species : null, rng).id;
+        }
         var m = FT.DURATIONS.indexOf(minutes) >= 0 ? minutes : st.settings.lastMinutes;
         var startedAt = Date.now();
         st.settings.lastMinutes = m;
@@ -220,9 +237,9 @@
       });
     },
     giveup: function () {
-      return mutate(function (st) {
+      return mutateRand(function (st, rng) {
         if (!st.session) return;
-        finish(st, Date.now() >= st.session.endsAt ? 'completed' : 'gaveup');
+        finish(st, Date.now() >= st.session.endsAt ? 'completed' : 'gaveup', rng);
       });
     },
     /** "Continue anyway" (0.3.5): ONE shared 5-minute break for every listed site, then they are
@@ -288,6 +305,7 @@
       return mutate(function (st) {
         var next = Object.assign({}, st.settings);
         if (FT.DURATIONS.indexOf(patch.lastMinutes) >= 0) next.lastMinutes = patch.lastMinutes;
+        if (typeof patch.fullScreen === 'boolean') next.fullScreen = patch.fullScreen; // 0.3.8
         if (Array.isArray(patch.sites)) next.sites = FT.uniqueDomains(patch.sites);
         st.settings = next;
       });
