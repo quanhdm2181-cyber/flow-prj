@@ -11,7 +11,11 @@
 //  - shows a countdown on the toolbar button (the break, otherwise the focus time left); the badge turns orange in
 //    the last 30 seconds of the break,
 //  - if you turned notifications on (optional permission): one gentle note the first time in a session you go to a
-//    listed site, one 30 seconds before the break ends, and one when a session's time is up.
+//    listed site, one 30 seconds before the break ends, and one when a session's time is up,
+//  - 0.3.8: shows ✓ on the toolbar button when a session is completed (until a garden tab is on screen, at most
+//    10 minutes), tells open garden tabs that the time is up, brings an open garden tab to the front when you click
+//    the toolbar button or the "Focus complete" note, and keeps the id of your last ordinary tab ('workTab') for the
+//    garden's "Back to browser" button, only while a session runs.
 // No network requests, no content scripts, no history. Only sites you allowed are ever touched. No address and no
 // tab switch is ever stored; see the chrome.storage.session keys below.
 importScripts('js/shared.js');
@@ -123,6 +127,13 @@ async function doSync() {
   // 2b) 0.3.5: outside a running session the Tab guard keeps no note at all.
   if (!active) await chrome.storage.session.remove(['guardPrev', 'guardNotified']);
   else await seedGuardPrev(sites);
+  // 0.3.8 (Q1-001): like the Tab guard notes, 'workTab' exists only while a session runs. Removed whenever no
+  // session is running, on every sync, not only on the running -> ended change: the worker may have been asleep
+  // or restarted when the session ended, so no in-memory "was running" flag is used.
+  if (!active) await chrome.storage.session.remove(WORK_TAB);
+  // 0.3.8: the time is up but no garden tab has settled the session yet: tell open garden tabs at once (a tab in the
+  // background runs its timers slowly), so the result, and the sound if you turned it on, come on time.
+  if (s && now >= s.endsAt) chrome.runtime.sendMessage({ type: 'focus-done', id: s.id }).catch(() => {});
 
   // 3) "Focus complete" notification, once per session. The session may already have been settled by an open
   //    QFlou tab (then lastEvent says it was completed just now).
@@ -133,8 +144,9 @@ async function doSync() {
   }
   if (done) await notifyDone(done);
 
-  // 4) toolbar badge (UX-09): the 5-minute window running out first, else the focus time left.
-  const badgeNext = await updateBadge(s, open, now, active);
+  // 4) toolbar badge (UX-09): the 5-minute window running out first, else the focus time left; 0.3.8: ✓ after a
+  //    completed session.
+  const badgeNext = await updateBadge(s, open, now, active, await doneMark(s, lastEvent, last, now));
   // 4b) 0.3.2: a heads-up 30 seconds before a 5-minute window ends (only if notifications are on).
   const ending = open.filter((a) => a.until - now <= WARN_MS && a.until < s.endsAt);
   if (ending.length) await notifyEnding(ending.sort((a, b) => a.until - b.until)[0]);
@@ -143,7 +155,7 @@ async function doSync() {
 
   // 5) next wake-up: the session end, the next window to run out, or the next badge change.
   clearTimeout(wakeTimer);
-  const next = active ? Math.min(s.endsAt, badgeNext, ...open.map((a) => a.until)) : Infinity;
+  const next = active ? Math.min(s.endsAt, badgeNext, ...open.map((a) => a.until)) : badgeNext; // 0.3.8: ✓ ends at +10 min
   if (next === Infinity) { await chrome.alarms.clear(ALARM); return; }
   await chrome.alarms.create(ALARM, { when: Math.max(now + 1000, next + 50) });
   // chrome.alarms can fire up to ~30 s late in a packed extension, so a short timer backs the alarm up while the
@@ -162,7 +174,23 @@ const WARN_ID = 'flow-ending';
 /** "10:15 PM" in the browser's own locale and time zone. */
 const clockTime = (ts) => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 let lastBadge = '';
-async function updateBadge(s, open, now, active) {
+const WORK_TAB = 'workTab'; // chrome.storage.session: one tab id, never an address or a title
+const DONE_SEEN = 'doneSeen'; // chrome.storage.session: the completed session a garden tab has shown since (one id)
+const DONE_MS = 10 * 60000; // ✓ stays at most 10 minutes after the session's end
+/** 0.3.8: { id, until } when the toolbar button should show ✓: a completed session (settled or not yet settled by a
+    garden tab) whose result hasn't been seen, no garden tab has been on screen since, ended less than 10 minutes ago. */
+async function doneMark(s, lastEvent, last, now) {
+  let id = null, end = 0;
+  if (s && now >= s.endsAt) { id = s.id; end = s.endsAt; }
+  else if (!s && last && last.status === 'completed' && lastEvent && lastEvent.type === 'completed' && !lastEvent.seen) {
+    id = last.id; end = last.endedAt || lastEvent.at || 0;
+  }
+  if (!id || now - end >= DONE_MS) return null;
+  const o = await chrome.storage.session.get(DONE_SEEN);
+  if (o[DONE_SEEN] === id) return null;
+  return { id, until: end + DONE_MS };
+}
+async function updateBadge(s, open, now, active, done) {
   let text = '';
   let color = '#7EAE1C';
   let textColor = '#FFFFFF';
@@ -195,6 +223,10 @@ async function updateBadge(s, open, now, active) {
       title = `${FT.APP_NAME}: ${text} of focus left`;
       next = now + Math.max(200, l.step);
     }
+  } else if (done) {
+    text = '✓'; // same green as the countdown
+    title = `${FT.APP_NAME}: Focus complete · open your garden`;
+    next = done.until;
   }
   const key = `${text}|${color}|${title}`;
   if (key !== lastBadge) {
@@ -208,8 +240,27 @@ async function updateBadge(s, open, now, active) {
   }
   return next;
 }
-// The toolbar button opens your garden (no popup, no extra permission).
-chrome.action.onClicked.addListener(() => { chrome.tabs.create({ url: chrome.runtime.getURL('newtab.html') }); });
+// The toolbar button opens your garden (no popup, no extra permission). 0.3.8: a garden tab that is already open is
+// brought to the front instead of opening another one: chrome.runtime.getContexts lists this extension's own pages
+// (Chrome 116+, the manifest's minimum), so no "tabs" permission is needed.
+const GARDEN_URL = chrome.runtime.getURL('newtab.html');
+async function gardenTabs() {
+  let ctx = [];
+  try { ctx = await chrome.runtime.getContexts({ contextTypes: ['TAB'] }); } catch (e) { ctx = []; }
+  return ctx.filter((c) => typeof c.tabId === 'number' && c.tabId >= 0 && typeof c.documentUrl === 'string'
+    && c.documentUrl.split(/[?#]/)[0] === GARDEN_URL);
+}
+async function openGarden() {
+  const found = await gardenTabs();
+  const tabs = [];
+  for (const c of found) { try { tabs.push(await chrome.tabs.get(c.tabId)); } catch (e) { /* closed meanwhile */ } }
+  if (!tabs.length) { await chrome.tabs.create({ url: GARDEN_URL }).catch(() => {}); return; }
+  const w = await chrome.windows.getLastFocused().catch(() => null);
+  const pick = tabs.find((t) => t.active && w && t.windowId === w.id) || tabs.find((t) => t.active) || tabs[0];
+  await chrome.tabs.update(pick.id, { active: true }).catch(() => {});
+  await chrome.windows.update(pick.windowId, { focused: true }).catch(() => {});
+}
+chrome.action.onClicked.addListener(() => { openGarden().catch(() => {}); });
 
 const NOTIFIED = 'notified'; // chrome.storage.session: the last session we notified about
 async function notifyDone(done) {
@@ -223,7 +274,7 @@ async function notifyDone(done) {
     type: 'basic',
     iconUrl: 'icons/icon128.png',
     title: 'Focus complete 🌱',
-    message: `Your ${done.minutes}-min focus is done. Open a new tab to collect your raindrops.`,
+    message: `Your ${done.minutes}-min focus is done. Open a new tab to see your garden.`,
     priority: 1,
   }).catch(() => {});
 }
@@ -256,7 +307,7 @@ function listenToNotifications() {
   listenToNotifications.done = true;
   chrome.notifications.onClicked.addListener((id) => {
     // 0.3.5: the Tab guard note only informs; clicking it just closes it.
-    if (id !== GUARD_NOTE_ID) chrome.tabs.create({ url: chrome.runtime.getURL('newtab.html') });
+    if (id !== GUARD_NOTE_ID) openGarden().catch(() => {}); // 0.3.8: an open garden tab comes to the front
     chrome.notifications.clear(id);
   });
 }
@@ -288,10 +339,52 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id || !msg) return false;
   // 0.3.5: the pause page reports that you arrived on a listed site (for the one gentle note per session).
   if (msg.type === 'guard-hit') { notifyGuard(msg.domain).then(() => sendResponse({ ok: true })); return true; }
+  // 0.3.8: a garden tab is on screen: the ✓ of a completed session goes away.
+  if (msg.type === 'garden-visible') { gardenSeen().then(() => sendResponse({ ok: true })); return true; }
   if (msg.type !== 'sync') return false;
   sync().then(() => sendResponse({ ok: true }));
   return true;
 });
+
+async function gardenSeen() {
+  const { session: s, last } = await readState();
+  const now = Date.now();
+  const id = s && now >= s.endsAt ? s.id : (!s && last ? last.id : null);
+  if (id) await chrome.storage.session.set({ [DONE_SEEN]: id });
+  await sync();
+}
+
+// ---------- 0.3.8: the last ordinary tab ('workTab') for "Back to browser" ----------
+// One tab id in chrome.storage.session (memory only, gone when the browser closes). Written when a tab you stay on
+// for a moment is an ordinary page: not one of QFlou's own pages (garden, pause page) and not a page whose address
+// Chrome shows as non-web (chrome://, file:, other extensions). Without the "tabs" permission most addresses are
+// hidden; those tabs count as ordinary pages. The address itself is never stored. Separate from the Tab guard.
+const WORK_GRACE_MS = 300;
+async function ownTabIds() {
+  let ctx = [];
+  try { ctx = await chrome.runtime.getContexts({ contextTypes: ['TAB'] }); } catch (e) { ctx = []; }
+  return new Set(ctx.map((c) => c.tabId).filter((id) => typeof id === 'number'));
+}
+async function rememberWork(tabId) {
+  if (typeof tabId !== 'number' || tabId < 0) return;
+  if (!(await workSessionRunning())) return; // Q1-001: no session, no note about tabs
+  await new Promise((r) => setTimeout(r, WORK_GRACE_MS));
+  let tab;
+  try { tab = await chrome.tabs.get(tabId); } catch (e) { return; }
+  if (!tab.active) return;
+  const url = tab.url || tab.pendingUrl || '';
+  if (url && !/^https?:\/\//i.test(url)) return;
+  if ((await ownTabIds()).has(tabId)) return;
+  const w = await chrome.windows.get(tab.windowId).catch(() => null);
+  if (!w || w.type !== 'normal') return;
+  if (!(await workSessionRunning())) return; // Q1-001: the session may have ended during the short wait above
+  await chrome.storage.session.set({ [WORK_TAB]: tabId });
+}
+/** Q1-001: a session is running right now (same rule as sync: a stored session whose end is still ahead). */
+async function workSessionRunning() {
+  const { session: s } = await readState();
+  return !!s && Date.now() < s.endsAt;
+}
 
 // ---------- 0.3.5 Tab guard ----------
 // chrome.storage.session keys (memory only, gone when the browser closes; never a URL, never a list of switches):
@@ -446,6 +539,7 @@ async function rememberLeaving(windowId) {
   const [tab] = await chrome.tabs.query({ active: true, windowId }).catch(() => []);
   if (!tab || typeof tab.id !== 'number') return;
   const url = tab.url || tab.pendingUrl || '';
+  rememberWork(tab.id).catch(() => {}); // 0.3.8: the tab you leave is also your last ordinary tab (same rules)
   if (listedSiteOf(url, sites) || url.startsWith(PAUSE_PAGE)) return;
   await chrome.storage.session.set({ [GUARD_PREV]: tab.id });
 }
@@ -455,6 +549,7 @@ chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
     if (!front) return; // a tab switched in a background window changes nothing on screen
     switchSeq += 1;
     guardTab(tabId, switchSeq).catch(() => {});
+    rememberWork(tabId).catch(() => {}); // 0.3.8
   }).catch(() => {});
 });
 chrome.windows.onFocusChanged.addListener((windowId) => {
@@ -469,6 +564,10 @@ chrome.windows.onFocusChanged.addListener((windowId) => {
   const from = leaving === chrome.windows.WINDOW_ID_NONE || leaving === null ? lastRealWindow : leaving;
   if (from !== null && from !== windowId) rememberLeaving(from).catch(() => {});
   lastRealWindow = windowId;
-  chrome.tabs.query({ active: true, windowId }).then((t) => t[0] && guardTab(t[0].id, seq)).catch(() => {});
+  chrome.tabs.query({ active: true, windowId }).then((t) => {
+    if (!t[0]) return;
+    guardTab(t[0].id, seq);
+    setTimeout(() => rememberWork(t[0].id).catch(() => {}), WORK_GRACE_MS); // 0.3.8: after the leaving tab's note
+  }).catch(() => {});
 });
 sync();

@@ -38,6 +38,7 @@
       <button class="tab" type="button" data-view="settings">Settings</button>
     </nav>
     <div class="stats">
+      <button class="back-browser" id="backBrowser" type="button" title="Leave the garden. Your focus keeps going." aria-label="Back to browser" hidden><span class="back-browser__arrow" aria-hidden="true">←</span><span class="back-browser__text">Back to browser</span></button>
       <div class="pill pill--drops" id="dropPill">
         <span class="pill__icon" id="dropIcon"></span>
         <span class="pill__num" id="dropCount">0</span>
@@ -69,10 +70,17 @@
         <div class="garden__head">
           <h1 id="gardenTitle" class="display">My Garden</h1>
           <div class="unlocks" id="unlocks">
-            <h2 class="unlocks__title" id="unlocksTitle">Trees to unlock</h2>
+            <h2 class="unlocks__title" id="unlocksTitle">Garden collection</h2>
             <ul class="unlock-list" id="unlockList" aria-labelledby="unlocksTitle"></ul>
             <button class="link-btn unlocks__sample" id="sampleBtn" type="button">See a sample garden</button>
           </div>
+        </div>
+        <div class="session-banner" id="sessionBanner" hidden role="status">
+          <div class="session-banner__text">
+            <p class="eyebrow" id="sessionBannerEyebrow">Session ended</p>
+            <p id="sessionBannerBody"></p>
+          </div>
+          <button type="button" class="session-banner__close" id="sessionBannerClose" aria-label="Dismiss">×</button>
         </div>
         <div class="sample-banner" id="sampleBanner" role="status" hidden>
           <p><strong>Sample garden</strong> · view only. These 5 made-up trees aren’t saved anywhere; your own garden, raindrops and journey are untouched.</p>
@@ -207,6 +215,31 @@
               </div>
             </div>
             <p class="card__note card__note--error" id="skippedNote" role="status" hidden></p>
+          </div>
+          <div class="card" id="focusPrefsCard">
+            <h2 class="card__title">Focus and sound</h2>
+            <label class="switch">
+              <input type="checkbox" id="fullScreenToggle" role="switch" aria-describedby="fullScreenText">
+              <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
+              <span class="switch__label">Start focus in full screen</span>
+            </label>
+            <p class="card__text" id="fullScreenText">Optional. You can switch to your work tab anytime.</p>
+            <h3 class="card__subtitle">Sound</h3>
+            <label class="switch">
+              <input type="checkbox" id="soundToggle" role="switch" aria-describedby="soundText">
+              <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
+              <span class="switch__label">Play a sound when focus ends</span>
+            </label>
+            <p class="card__text" id="soundText">A short water-drop sound, made right in this page (no sound file). It plays once, from an open garden tab, when a session is completed.</p>
+            <fieldset class="levels" id="soundLevels">
+              <legend class="levels__legend">Volume</legend>
+              <label class="levels__opt"><input type="radio" name="soundLevel" value="low"> Low</label>
+              <label class="levels__opt"><input type="radio" name="soundLevel" value="medium"> Medium</label>
+              <label class="levels__opt"><input type="radio" name="soundLevel" value="high"> High</label>
+            </fieldset>
+            <div class="btn-row">
+              <button class="btn btn--secondary btn--sm" id="soundPreview" type="button">Preview</button>
+            </div>
           </div>
           <div class="card">
             <h2 class="card__title">Your data</h2>

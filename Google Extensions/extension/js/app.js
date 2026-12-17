@@ -39,8 +39,14 @@
 
   var state = FT.defaultState();
   var shownDrops = null;
-  var lastPlantedSeen = null; // in memory only; set on first render so old trees don't replay their animation
+  var lastPlantedSeen = null; // in memory only; set after the first real store load so old trees don't replay
   var renderedGardenKey = '';
+  // U210B-001 / RF5-01: pageshow / visibilitychange can call apply(E.reconcile()) before chrome.storage.local has
+  // been read; the engine then returns the default empty garden. storeReady only turns on once E.ready is done.
+  var engineReady = false;
+  E.ready.then(function () { engineReady = true; });
+  var storeReady = false; // RF4-04: true only after E.ready and an apply(), so old trees don't replay
+  var plantAnimKey = null; // resultKey whose newly planted trees should keep is-new while CONGRATS is open
   var closingFromSync = false;
   var access = {}; // domain -> true/false: has Chrome given QFlou access to pause it (P0-4)
   var permOutcome = ''; // 'granted' | 'denied' after the last Chrome question
@@ -69,7 +75,14 @@
 
   var renderFailed = false;
   function apply(next) {
-    state = FT.normalizeState(next);
+    var incoming = FT.normalizeState(next);
+    // Stale chrome.storage.onChanged can still carry seen=false after this tab already showed and acked
+    // the same result (U210-001). Treat that copy as seen so the redraw stays idempotent.
+    if (storeReady && resultShownKey && incoming.lastEvent && !incoming.lastEvent.seen && resultKey(incoming) === resultShownKey) {
+      incoming.lastEvent = Object.assign({}, incoming.lastEvent, { seen: true });
+    }
+    state = incoming;
+    if (engineReady) storeReady = true;
     var dlg = dom.resultDialog;
     // 0.3.2 (task 3): the result is marked as seen the moment it is shown, so "seen" alone no longer closes it.
     // It closes here only when the result it shows is gone (e.g. a new session started in another tab).
@@ -78,6 +91,7 @@
       dlg.close();
     }
     render();
+    try { afterApply(); } catch (e) { /* sound / badge hints never block the page */ }
   }
 
   // Another tab or the pause page changed our data: stay in sync (the timer, the chosen duration, sites...).
@@ -89,8 +103,13 @@
     refreshAccess();
   });
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) apply(E.reconcile());
+    if (!document.hidden) { apply(E.reconcile()); tellVisible(); }
     else setTitle(); // a background tab keeps a static title (Chrome slows its timers down)
+  });
+  // 0.3.8: a result waits for the tab you are really in (document.hasFocus()); coming back to a tab shows it then.
+  window.addEventListener('focus', function () { if (!document.hidden && engineReady) apply(E.reconcile()); });
+  window.addEventListener('pageshow', function () {
+    if (!document.hidden) apply(E.reconcile());
   });
 
   // ---------- helpers ----------
@@ -173,7 +192,7 @@
     var need = FT.costFor(st.nextIndex);
     var have = Math.min(st.drops, need);
     var progress = have / need;
-    return { sp: FT.speciesFor(st.nextIndex), need: need, have: have, progress: progress, stage: FT.stageFor(progress) };
+    return { sp: FT.currentSpecies(st), need: need, have: have, progress: progress, stage: FT.stageFor(progress) };
   }
 
   // 0.3.6: the view-only sample garden. Built in memory (FT.sampleGarden), never saved; null = your own garden.
@@ -191,20 +210,21 @@
   function renderUnlocks() {
     var gs = gardenState();
     var list = FT.unlockList(gs);
-    var key = (sampleView ? 'S:' : '') + list.map(function (u) { return u.id + (u.unlocked ? 1 : u.growing ? 2 : 0); }).join(',');
+    var key = (sampleView ? 'S:' : '') + list.map(function (u) { return u.id + ':' + u.count + (u.growing ? 'g' : ''); }).join(',');
     var ul = $('#unlockList');
     if (ul.dataset.key === key) return;
     ul.dataset.key = key;
     ul.innerHTML = list.map(function (u) {
-      var st = u.unlocked ? 'unlocked' : u.growing ? 'growing' : 'locked';
-      var label = u.unlocked ? 'Unlocked' : u.growing ? 'Growing now' : 'Locked';
+      var st = u.growing ? 'growing' : u.unlocked ? 'unlocked' : 'locked';
+      var label = u.growing ? (u.count ? 'Growing now · ' + u.count + ' planted' : 'Growing now')
+        : u.count > 1 ? 'Unlocked · ' + u.count + ' planted' : u.count === 1 ? 'Unlocked' : 'Not yet planted';
       var art = UNLOCK_ART[u.id]
         ? '<img src="' + UNLOCK_ART[u.id] + '" alt="" width="30" height="30" decoding="async">'
         : FT.treeSVG(u.id);
       return '<li class="tree-unlock is-' + st + '" data-species="' + esc(u.id) + '" data-state="' + st + '">'
         + '<span class="tree-unlock__art" aria-hidden="true">' + art + '</span>'
         + '<span><span class="tree-unlock__name">' + esc(u.name) + '</span>'
-        + '<span class="tree-unlock__meta">' + plural(u.need, 'raindrop') + ' · <span class="tree-unlock__state">' + label + '</span></span></span></li>';
+        + '<span class="tree-unlock__meta"><span class="tree-unlock__state">' + label + '</span></span></span></li>';
     }).join('');
   }
 
@@ -240,12 +260,39 @@
     return cs.slice(0, n).map(function (c) { return [Math.round(c[0] * 100) / 100, Math.round(c[1] * 100) / 100, Math.round(scale * 1000) / 1000, p]; });
   }
 
+  // lastPlantedBeforeEvent / plantTimesForEvent / plantAnimActive / treeIsNew: keep in sync with the web app.js copies (RF4-07).
+  function lastPlantedBeforeEvent(st) {
+    var garden = (st && st.garden) || [];
+    var nNew = (st.lastEvent && st.lastEvent.unlocked && st.lastEvent.unlocked.length) || 0;
+    var times = garden.map(function (t) { return t.plantedAt; }).sort(function (a, b) { return b - a; });
+    if (!times.length || nNew <= 0) return times[0] || 0;
+    if (times.length <= nNew) return 0;
+    return times[nNew];
+  }
+  function plantTimesForEvent(st) {
+    var garden = (st && st.garden) || [];
+    var nNew = (st.lastEvent && st.lastEvent.unlocked && st.lastEvent.unlocked.length) || 0;
+    if (nNew <= 0) return [];
+    var times = garden.map(function (t) { return t.plantedAt; }).sort(function (a, b) { return b - a; });
+    return times.slice(0, nNew);
+  }
+  function plantAnimActive() {
+    if (!plantAnimKey) return false;
+    var dlg = document.getElementById('resultDialog');
+    // RF5-05: showResult() sets plantAnimKey = resultShownKey, so comparing the two is enough.
+    return !!(dlg && dlg.open && resultShownKey === plantAnimKey);
+  }
+  function treeIsNew(tree) {
+    // Mark the new tree from the event/modal key, not lastPlantedSeen + pendingEvent() (RF4-01 / U210-001).
+    if (plantAnimActive()) return plantTimesForEvent(state).indexOf(tree.plantedAt) >= 0;
+    return lastPlantedSeen !== null && tree.plantedAt > lastPlantedSeen && !pendingEvent();
+  }
   function renderTrees() {
     var gs = gardenState();
     var garden = gs.garden;
     var key = (sampleView ? 'S:' : '') + garden.map(function (t) { return t.plantedAt; }).join(',');
     var newest = garden.reduce(function (m, t) { return Math.max(m, t.plantedAt); }, 0);
-    if (lastPlantedSeen === null) lastPlantedSeen = pendingEvent() ? 0 : newest;
+    if (lastPlantedSeen === null && storeReady) lastPlantedSeen = pendingEvent() ? lastPlantedBeforeEvent(state) : newest;
     if (key !== renderedGardenKey) {
       renderedGardenKey = key;
       var list = $('#trees');
@@ -261,7 +308,7 @@
         var sp = FT.speciesById(tree.species);
         var li = document.createElement('li');
         li.className = 'tree' + (garden.length > SLOTS.length ? ' is-compact' : '');
-        if (!sampleView && tree.plantedAt > lastPlantedSeen && !pendingEvent()) li.classList.add('is-new');
+        if (!sampleView && treeIsNew(tree)) li.classList.add('is-new');
         li.style.cssText = 'left:' + x + '%;top:' + y + '%;--s:' + scale + ';z-index:' + Math.round(y) + ';--d:' + (-i * 0.9).toFixed(1) + 's';
         // FTW-008: trees are list items (name read by screen readers), not overlapping buttons.
         li.innerHTML = '<span class="tree__btn">' + FT.treeSVG(tree.species) + '</span>'
@@ -289,7 +336,7 @@
         if (same) { keep.tabIndex = -1; same.tabIndex = 0; keep = same; }
         keep.focus();
       }
-      if (!sampleView && !pendingEvent() && newest > lastPlantedSeen) lastPlantedSeen = newest;
+      if (!sampleView && !pendingEvent() && lastPlantedSeen !== null && newest > lastPlantedSeen) lastPlantedSeen = newest;
     }
     $('#trees').setAttribute('aria-label', (sampleView ? 'Sample garden: ' : 'Planted trees: ') + plural(garden.length, 'tree'));
   }
@@ -873,10 +920,16 @@
   // ---------- small preferences (not part of the garden): chrome.storage.local 'flowtab-prefs' ----------
   var PREFS_KEY = 'flowtab-prefs';
   var prefs = {};
-  /** Preferences: permAsked / notifyAsked (true once asked). Anything else stored there is dropped. */
+  /** Preferences: permAsked / notifyAsked (true once asked); 0.3.8: sound (on/off, off by default) and soundLevel
+      ('low' | 'medium' | 'high', low by default). They are only kept once you choose them (no key = off / Low).
+      Anything else stored there is dropped. */
+  var SOUND_LEVELS = ['low', 'medium', 'high'];
   function cleanPrefs(v) {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
-    return { permAsked: v.permAsked === true, notifyAsked: v.notifyAsked === true };
+    var o = { permAsked: v.permAsked === true, notifyAsked: v.notifyAsked === true };
+    if (typeof v.sound === 'boolean') o.sound = v.sound;
+    if (SOUND_LEVELS.indexOf(v.soundLevel) >= 0) o.soundLevel = v.soundLevel;
+    return o;
   }
   function setPref(k, v) {
     prefs[k] = v;
@@ -891,6 +944,7 @@
   chrome.storage.onChanged.addListener(function (changes, areaName) {
     if (areaName !== 'local' || !changes[PREFS_KEY]) return;
     prefs = cleanPrefs(changes[PREFS_KEY].newValue);
+    renderFocusPrefs();
   });
 
   // ---------- optional notifications (UX-14): asked after the first completed session, or from Settings ----------
@@ -1031,7 +1085,40 @@
   // re-applies the change a few ms later, so the stored copy can differ from the first in-memory one.)
   var resultShownKey = null;
   function resultKey(st) { return st.lastEvent ? (st.sessions[0] ? st.sessions[0].id : '') + ':' + st.lastEvent.type : null; }
+  // 0.3.8: with several garden tabs only one shows the result: the tab that is visible AND has focus. It claims the
+  // result under a lock shared by all extension pages and re-reads the stored copy first, so two tabs can never
+  // both show it. A visible tab without focus shows it when you come back to it (window 'focus').
+  var resultClaiming = false;
   function showResult() {
+    var ev = state.lastEvent;
+    if (!ev || ev.seen || dom.resultDialog.open || document.hidden || resultClaiming) return;
+    if (!document.hasFocus()) return;
+    if (!(self.navigator && navigator.locks) || !E.status.persistent) { showResultNow(); return; }
+    var key = resultKey(state);
+    resultClaiming = true;
+    // Only the tab you are looking at: the active tab of the last focused window (no "tabs" permission needed for ids).
+    isFrontTab().then(function (front) {
+      if (!front) return;
+      return navigator.locks.request('flowtab-result', function () {
+      return E.flush().then(function () { return chrome.storage.local.get(FT.STORAGE_KEY); }).then(function (o) {
+        var st = FT.normalizeState(o[FT.STORAGE_KEY]);
+        if (!st.lastEvent || st.lastEvent.seen || resultKey(st) !== key || resultKey(state) !== key) return;
+        showResultNow();
+        return E.flush(); // the "seen" mark is stored before the next tab may look
+      });
+      });
+    }).catch(function () { /* nothing shown; the next render tries again */ }).then(function () { resultClaiming = false; });
+  }
+  /** true when this garden tab is the active tab of the last focused window. If Chrome can't say, true (as before). */
+  function isFrontTab() {
+    if (!chrome.tabs || !chrome.tabs.getCurrent || !chrome.tabs.query) return Promise.resolve(true);
+    return Promise.all([chrome.tabs.getCurrent(), chrome.tabs.query({ active: true, lastFocusedWindow: true })]).then(function (r) {
+      var me = r[0], act = r[1] || [];
+      if (!me || !act.length) return true;
+      return act.some(function (t) { return t.id === me.id; });
+    }).catch(function () { return true; });
+  }
+  function showResultNow() {
     var ev = state.lastEvent;
     var dlg = dom.resultDialog;
     // 0.3.2 (task 3): only a tab you are looking at shows a result, and it is marked as seen right away, so closing
@@ -1060,22 +1147,119 @@
     $('#notifyAsk').hidden = !ask;
     dom.timerStatus.textContent = '';
     resultShownKey = resultKey(state);
+    plantAnimKey = resultShownKey;
     dlg.showModal();
     // Asked once: showing the question counts, whether or not it is answered.
     if (ask) setPref('notifyAsked', true);
     state = E.ack();
+    // URF2-10: play the existing planting animation on the island at the same time as CONGRATS.
+    // is-new is tied to plantAnimKey so a later redraw (including a stale onChanged) keeps it.
+    renderedGardenKey = '';
+    renderGarden();
   }
 
   dom.resultDialog.addEventListener('close', function () {
-    renderedGardenKey = ''; // re-render so the new tree plays its planting animation
+    // 0.3.8: closing the result yourself ("Back to my garden", Esc) means this tab has seen it: the completed
+    // banner is not shown again here (same as pressing its ×). Closed by a sync from another tab: unchanged.
+    if (!closingFromSync && resultShownKey && !dom.resultDialog.open) {
+      bannerDismissedKey = resultShownKey;
+      try { sessionStorage.setItem('flowtab-banner', bannerDismissedKey); } catch (e) {}
+    }
     if (!dom.resultDialog.open) resultShownKey = null; // (it may already be showing again)
-    if (closingFromSync) { closingFromSync = false; renderGarden(); return; }
+    if (!document.getElementById('resultDialog').open) plantAnimKey = null; // RF5-05
+    if (closingFromSync) { closingFromSync = false; try { showSessionBanner(); } catch (e) {} return; }
     run(E.ack); // already seen since it was shown; writes nothing then
+    try { showSessionBanner(); } catch (err) { try { console.warn('QFlou banner problem', err); } catch (e) { /* ignore */ } }
     // P0-1b: hand focus straight back to the chosen duration so the next click/keypress lands.
     var r = document.querySelector('input[name="duration"]:checked');
     if (r && !$('#view-garden').hidden && !state.session) r.focus({ preventScroll: true });
   });
   $('#resultOk').addEventListener('click', function () { dom.resultDialog.close(); });
+
+  // the 8 s auto-hide countdown belongs to ONE result key. Every path that hides the banner stops it,
+  // and the timer only dismisses the key it was armed for, so an old banner's timer can never hide (and sessionStorage-lock)
+  // the banner of a newer result.
+  // the countdown only runs while the page is visible (visibilityState === 'visible'); it pauses when the
+  // page is hidden and resumes with what is left, so a banner drawn in a background tab is still there when the tab is seen.
+  var BANNER_MS = 8000;
+  var bannerDismissedKey = null;
+  var bannerHideTimer = null;
+  var bannerArmedKey = null; // result key the countdown belongs to (null = nothing armed)
+  var bannerLeftMs = 0;      // countdown left (only ticks while the page is visible)
+  var bannerRunSince = 0;
+  function bannerClearTimer() {
+    if (bannerHideTimer) { clearTimeout(bannerHideTimer); bannerHideTimer = null; }
+  }
+  function bannerStop() { bannerClearTimer(); bannerArmedKey = null; bannerLeftMs = 0; }
+  function bannerPause() {
+    if (!bannerHideTimer) return;
+    bannerLeftMs = Math.max(0, bannerLeftMs - (Date.now() - bannerRunSince));
+    bannerClearTimer();
+  }
+  function bannerRun() {
+    if (!bannerArmedKey || bannerHideTimer || document.visibilityState !== 'visible') return;
+    var armed = bannerArmedKey;
+    bannerRunSince = Date.now();
+    bannerHideTimer = setTimeout(function () {
+      bannerHideTimer = null;
+      dismissSessionBanner(armed);
+    }, bannerLeftMs);
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') bannerRun(); else bannerPause();
+  });
+  // showSessionBanner: keep the completed-banner branch in sync with the web app.js copy (RF4-07).
+  function showSessionBanner() {
+    var el = $('#sessionBanner');
+    if (!el) return;
+    var ev = state.lastEvent;
+    var rec = state.sessions && state.sessions[0];
+    var key = resultKey(state);
+    var same = !el.hidden && bannerArmedKey === key; // already showing this result: keep its countdown
+    if (dom.resultDialog.open || !ev || !ev.seen || resultShownKey === key || bannerDismissedKey === key) {
+      el.hidden = true; bannerStop();
+      return;
+    }
+    var at = ev.at || (rec && rec.endedAt) || 0;
+    if (!at || Date.now() - at > 120000) { el.hidden = true; bannerStop(); return; }
+    try { if (key && sessionStorage.getItem('flowtab-banner') === key) { el.hidden = true; bannerStop(); return; } } catch (e) {}
+    var focused = rec ? FT.fmtClock((rec.focusedMinutes || 0) * FT.MS_PER_MIN) : '00:00';
+    var totalMin = ev.minutes || (rec && rec.minutes) || 0;
+    var total = FT.fmtClock(totalMin * FT.MS_PER_MIN);
+    if (ev.type === 'completed') {
+      $('#sessionBannerEyebrow').textContent = 'Session complete';
+      var body = '+' + ev.drops + (ev.drops === 1 ? ' raindrop.' : ' raindrops.');
+      var planted = ev.unlocked || [];
+      if (planted.length) {
+        var u = planted.find(function (x) { return x.firstOfKind; }) || planted[0];
+        var sp = u && FT.speciesById(u.species);
+        if (sp && sp.name) body += ' A new ' + sp.name + ' took root.';
+      }
+      $('#sessionBannerBody').textContent = body;
+    } else if (ev.type === 'partial' || (rec && rec.status === 'partial')) {
+      $('#sessionBannerEyebrow').textContent = 'Session ended';
+      $('#sessionBannerBody').textContent = 'You were past your safe point · +' + ev.drops + (ev.drops === 1 ? ' raindrop kept.' : ' raindrops kept.');
+    } else {
+      $('#sessionBannerEyebrow').textContent = 'Session ended';
+      $('#sessionBannerBody').textContent = 'You focused ' + focused + ' of ' + total + ' · +0 this time. Your garden is safe.';
+    }
+    el.hidden = false;
+    if (!same) { bannerStop(); bannerArmedKey = key; bannerLeftMs = BANNER_MS; }
+    bannerRun(); // no-op while the page is hidden or when the countdown is already running
+  }
+  // key = the result the timer was armed for; the close button passes nothing and means the result on screen.
+  function dismissSessionBanner(key) {
+    var shown = resultKey(state);
+    if (key !== undefined && key !== shown) { bannerStop(); return; } // stale timer: that banner is already gone
+    var el = $('#sessionBanner');
+    if (el) el.hidden = true;
+    bannerDismissedKey = shown;
+    try { if (bannerDismissedKey) sessionStorage.setItem('flowtab-banner', bannerDismissedKey); } catch (e) {}
+    bannerStop();
+  }
+  if ($('#sessionBannerClose')) {
+    $('#sessionBannerClose').addEventListener('click', function () { dismissSessionBanner(); });
+  }
 
   // ---------- render ----------
   // FTW-002: a render error (e.g. hand-edited data) must never leave a half-drawn page without a word.
@@ -1086,11 +1270,14 @@
       renderFocus();
       renderJourney();
       renderSettings();
-      showResult();
+      try { showResult(); } catch (err) { try { console.warn('QFlou result problem', err); } catch (e) { /* ignore */ } }
+      try { showSessionBanner(); } catch (err) { try { console.warn('QFlou banner problem', err); } catch (e) { /* ignore */ } }
       setTitle(); // 0.3.2: every tab (also background ones) updates its title when the data changes
       if (!state.session) { leaveFullscreen(); if ($('#fsDialog').open) $('#fsDialog').close(); } // 0.3.6
       else if ($('#fsDialog').open) fillFsDialog(); // Q36-04: a break opened in another tab hides "Continue anyway" at once
       renderFsAgain();
+      renderBackBrowser();
+      renderFocusPrefs();
       renderFailed = false;
     } catch (err) {
       renderFailed = true;
@@ -1158,7 +1345,11 @@
     btn.disabled = true;
     var ok = run(function () { return E.start(selectedMinutes()); });
     btn.disabled = false;
-    if (ok) { $('#giveUpBtn').focus(); enterFullscreen(); }
+    if (ok) {
+      $('#giveUpBtn').focus();
+      if (state.settings.fullScreen) enterFullscreen(); // 0.3.8: optional (Settings), off by default
+      if (prefs.sound) unlockAudio(); // a click: Chrome lets this tab play the end-of-focus sound later
+    }
   }
 
   // ---------- 0.3.6: full-screen focus ----------
@@ -1361,6 +1552,7 @@
   $('#confirmReset').addEventListener('click', function () {
     $('#resetDialog').close();
     shownDrops = null;
+    try { sessionStorage.removeItem('flowtab-banner'); } catch (e) {}
     if (run(E.deleteAll)) {
       prefs = {};
       chrome.storage.local.remove(PREFS_KEY).catch(function () { /* nothing to remove */ });
@@ -1494,6 +1686,7 @@
     if (!next) return;
     if (state.session) { showImportError('Finish or end your focus session first.'); return; }
     shownDrops = null;
+    try { sessionStorage.removeItem('flowtab-banner'); } catch (e) {}
     E.importState(next, chrome.runtime.getManifest().version).then(function (st) {
       apply(st);
       toast('Imported. Your previous data was saved as a backup: Settings → Restore previous data brings it back.');
@@ -1503,6 +1696,143 @@
 
   // 0.3.3: the name of the 2/3 mark comes from FT.PARTIAL_LABEL everywhere, the static HTML included.
   document.querySelectorAll('[data-partial-label]').forEach(function (el) { el.textContent = FT.PARTIAL_LABEL; });
+
+
+  // ---------- 0.3.8: Settings · Focus and sound ----------
+  function renderFocusPrefs() {
+    var fsT = $('#fullScreenToggle');
+    if (!fsT) return;
+    fsT.checked = !!(state.settings && state.settings.fullScreen);
+    $('#soundToggle').checked = !!prefs.sound;
+    var lvl = prefs.soundLevel || 'low';
+    document.querySelectorAll('input[name="soundLevel"]').forEach(function (r) { r.checked = r.value === lvl; });
+  }
+  $('#fullScreenToggle').addEventListener('change', function (e) {
+    var on = e.target.checked;
+    // Takes effect from the next Start; a session already running is not changed.
+    if (run(function () { return E.settings({ fullScreen: on }); })) toast(on ? 'Full screen on Start: on. It applies from your next session.' : 'Full screen on Start: off');
+  });
+  $('#soundToggle').addEventListener('change', function (e) {
+    var on = e.target.checked;
+    if (on) unlockAudio();
+    setPref('sound', on);
+    renderFocusPrefs();
+  });
+  document.querySelectorAll('input[name="soundLevel"]').forEach(function (r) {
+    r.addEventListener('change', function () { if (r.checked) { setPref('soundLevel', r.value); renderFocusPrefs(); } });
+  });
+  $('#soundPreview').addEventListener('click', function () { playDrop(prefs.soundLevel || 'low'); });
+
+  // ---------- 0.3.8: the water-drop sound (made here with Web Audio; no sound file) ----------
+  // One sine tone gliding from about 900 Hz down to about 420 Hz, 0.35 s, 15 ms fade in and out. The loudest level
+  // peaks at about -18 dBFS. Only a garden tab can play it (the service worker can't, and there is no offscreen page).
+  var SOUND_PEAK = { low: 0.063, medium: 0.089, high: 0.126 }; // -24 / -21 / -18 dBFS
+  var SOUND_LATE_MS = 60000; // found more than a minute after the end (browser closed, computer asleep): no sound
+  var audioCtx = null;
+  function getAudio() {
+    var AC = self.AudioContext || self.webkitAudioContext;
+    if (!AC) return null;
+    if (!audioCtx) { try { audioCtx = new AC(); } catch (e) { audioCtx = null; } }
+    return audioCtx;
+  }
+  function unlockAudio() {
+    var ctx = getAudio();
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(function () { /* blocked: ignored */ });
+  }
+  function playDrop(level) {
+    var ctx = getAudio();
+    if (!ctx) return Promise.resolve(false);
+    var ready = ctx.state === 'running' ? Promise.resolve() : Promise.race([
+      ctx.resume().catch(function () {}), new Promise(function (r) { setTimeout(r, 800); })]);
+    return ready.then(function () {
+      if (ctx.state !== 'running') return false; // autoplay blocked: skipped without a message
+      var t = ctx.currentTime + 0.01, dur = 0.35, peak = SOUND_PEAK[level] || SOUND_PEAK.low;
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(900, t);
+      o.frequency.exponentialRampToValueAtTime(420, t + dur);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(peak, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0005, peak * 0.02), t + dur - 0.015);
+      g.gain.linearRampToValueAtTime(0, t + dur);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t); o.stop(t + dur + 0.02);
+      return true;
+    }).catch(function () { return false; });
+  }
+  // Exactly one garden tab plays it, once per completed session: chrome.storage.session 'soundPlayed' (a session
+  // id) is checked and written under one lock. A visible tab with focus goes first; others wait a moment.
+  var PAGE_OPENED = Date.now();
+  var soundTried = {};
+  function maybePlayDone() {
+    if (!storeReady || !prefs.sound || !chrome.storage.session) return;
+    var ev = state.lastEvent, rec = state.sessions && state.sessions[0];
+    if (!ev || ev.type !== 'completed' || !rec || rec.status !== 'completed' || soundTried[rec.id]) return;
+    var end = rec.endedAt || 0;
+    if (end < PAGE_OPENED - 1000 || Date.now() - end > SOUND_LATE_MS) return; // no tab was open then, or found late
+    soundTried[rec.id] = true;
+    var front = !document.hidden && document.hasFocus();
+    setTimeout(function () {
+      var claim = function () {
+        return chrome.storage.session.get('soundPlayed').then(function (o) {
+          if (o.soundPlayed === rec.id) return false;
+          return chrome.storage.session.set({ soundPlayed: rec.id }).then(function () { return true; });
+        });
+      };
+      var p = self.navigator && navigator.locks ? navigator.locks.request('flowtab-sound', claim) : claim();
+      p.then(function (mine) { if (mine && prefs.sound) playDrop(prefs.soundLevel || 'low'); }).catch(function () {});
+    }, front ? 0 : 400);
+  }
+  // The badge's ✓ goes away once a garden tab is on screen after a session is completed.
+  var toldVisibleFor = null;
+  function tellVisible() {
+    if (document.visibilityState !== 'visible' || !engineReady) return;
+    var k = resultKey(state) || '';
+    toldVisibleFor = k;
+    try { chrome.runtime.sendMessage({ type: 'garden-visible' }).catch(function () {}); } catch (e) { /* worker asleep */ }
+  }
+  function afterApply() {
+    maybePlayDone();
+    if (document.visibilityState === 'visible' && engineReady && (resultKey(state) || '') !== toldVisibleFor) tellVisible();
+  }
+  // The worker says a session's time is up (also while this tab is in the background, where timers run slowly).
+  chrome.runtime.onMessage.addListener(function (msg, sender) {
+    if (!msg || sender.id !== chrome.runtime.id || msg.type !== 'focus-done' || !engineReady) return false;
+    apply(E.reconcile());
+    return false;
+  });
+
+  // ---------- 0.3.8: "Back to browser" ----------
+  // chrome.storage.session 'workTab' (kept by the service worker) holds one tab id: the last ordinary tab you were in.
+  // No address, no title. The button shows while a session runs and that tab is still open; it never ends the session.
+  var workTabId = null, myTabId = null;
+  if (chrome.tabs && chrome.tabs.getCurrent) chrome.tabs.getCurrent().then(function (t) { myTabId = t ? t.id : null; refreshWorkTab(); }).catch(function () {});
+  function refreshWorkTab() {
+    if (!chrome.storage.session) return;
+    chrome.storage.session.get('workTab').then(function (o) {
+      var id = o.workTab;
+      if (typeof id !== 'number' || id === myTabId) { workTabId = null; renderBackBrowser(); return; }
+      return chrome.tabs.get(id).then(function () { workTabId = id; }, function () { workTabId = null; }).then(renderBackBrowser);
+    }).catch(function () { workTabId = null; renderBackBrowser(); });
+  }
+  function renderBackBrowser() {
+    var b = $('#backBrowser');
+    if (!b) return;
+    var s = state.session;
+    var show = !!s && Date.now() < s.endsAt && workTabId !== null;
+    if (b.hidden === !show) return;
+    b.hidden = !show;
+  }
+  chrome.storage.onChanged.addListener(function (changes, areaName) { if (areaName === 'session' && changes.workTab) refreshWorkTab(); });
+  if (chrome.tabs && chrome.tabs.onRemoved) chrome.tabs.onRemoved.addListener(function (id) { if (id === workTabId) { workTabId = null; renderBackBrowser(); } });
+  $('#backBrowser').addEventListener('click', function () {
+    var id = workTabId;
+    if (id === null) return;
+    if (document.fullscreenElement) { fs.leaving = true; document.exitFullscreen().catch(function () { fs.leaving = false; }); }
+    chrome.tabs.get(id).then(function (t) {
+      return chrome.tabs.update(id, { active: true }).then(function () { return chrome.windows.update(t.windowId, { focused: true }); });
+    }).catch(function () { workTabId = null; renderBackBrowser(); }); // the tab is gone: the button just goes away
+  });
 
   // ---------- boot ----------
   // The 2/3 tick on the ring follows FT.PARTIAL_THRESHOLD (app.css keeps -667 as the no-JS fallback).
@@ -1514,7 +1844,14 @@
   clock();
   setInterval(clock, TIMING.CLOCK_MS);
   setInterval(tick, TIMING.TICK_MS);
+  // 0.3.8: a result not shown yet (this tab was not the one in front) is offered again every 250 ms, so it opens
+  // as soon as this tab is the one you look at, even if Chrome sent no focus or visibility event.
+  setInterval(function () {
+    if (storeReady && state && state.lastEvent && !state.lastEvent.seen && !resultClaiming && !document.hidden) {
+      try { showResult(); } catch (e) { /* the next try comes soon */ }
+    }
+  }, 250);
   showView(location.hash.slice(1) || 'garden');
   // Wait for chrome.storage.local to be read, then settle a session that ended while no tab was open.
-  Promise.all([E.ready, prefsReady]).then(function () { apply(E.reconcile()); refreshNotify(); return refreshAccess(); });
+  Promise.all([E.ready, prefsReady]).then(function () { apply(E.reconcile()); tellVisible(); refreshNotify(); return refreshAccess(); });
 })();

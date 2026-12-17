@@ -27,7 +27,13 @@
         <path d="M60 8C46 30 22 52 22 82a38 38 0 0 0 76 0C98 52 74 30 60 8Z" fill="#6FB7F0"/>
         <path d="M60 8C74 30 98 52 98 82a38 38 0 0 1-38 38Z" fill="#4C9BE0"/>
         <ellipse cx="44" cy="80" rx="7" ry="12" fill="#fff" opacity=".7"/>
-        <circle cx="50" cy="90" r="3.4" fill="#1F3B57"/><circle cx="72" cy="90" r="3.4" fill="#1F3B57"/>
+        <g class="drop-eyes-open">
+          <circle cx="50" cy="90" r="3.4" fill="#1F3B57"/><circle cx="72" cy="90" r="3.4" fill="#1F3B57"/>
+        </g>
+        <g class="drop-eyes-rest">
+          <path d="M44 90c4-3 8-3 12 0" stroke="#1F3B57" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <path d="M66 90c4-3 8-3 12 0" stroke="#1F3B57" stroke-width="3" fill="none" stroke-linecap="round"/>
+        </g>
         <path d="M54 102c4 3 10 3 14 0" stroke="#1F3B57" stroke-width="3" fill="none" stroke-linecap="round"/>
       </svg>
       <div class="steam" id="steam"><i></i><i></i><i></i></div>
@@ -56,6 +62,42 @@
     </div>
     <p class="pause__note">Ending is always okay. Your garden keeps everything you already earned.</p>
     <p class="sr-only" role="status" id="status"></p>
+  </main>
+  <main class="pause card is-gate" id="gate" aria-labelledby="gateTitle" hidden>
+    <div class="pause__art" aria-hidden="true">
+      <svg class="pause__drop" viewBox="0 0 120 140" focusable="false">
+        <path d="M60 8C46 30 22 52 22 82a38 38 0 0 0 76 0C98 52 74 30 60 8Z" fill="#6FB7F0"/>
+        <path d="M60 8C74 30 98 52 98 82a38 38 0 0 1-38 38Z" fill="#4C9BE0"/>
+        <ellipse cx="44" cy="80" rx="7" ry="12" fill="#fff" opacity=".7"/>
+        <g class="drop-eyes-rest">
+          <path d="M44 90c4-3 8-3 12 0" stroke="#1F3B57" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <path d="M66 90c4-3 8-3 12 0" stroke="#1F3B57" stroke-width="3" fill="none" stroke-linecap="round"/>
+        </g>
+        <path d="M54 102c4 3 10 3 14 0" stroke="#1F3B57" stroke-width="3" fill="none" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <p class="eyebrow" id="gateEyebrow">Session ended</p>
+    <h1 class="pause__title display" id="gateTitle" tabindex="-1">The gate is open.</h1>
+    <div class="gate-doors" aria-hidden="true"><span class="gate-doors__leaf gate-doors__leaf--l"></span><span class="gate-doors__leaf gate-doors__leaf--r"></span></div>
+    <p class="pause__text" id="gateLead"></p>
+    <ul class="end-rows" id="gateRows"></ul>
+    <div class="site-chip" id="gateChip" hidden>
+      <span class="site-chip__letter" id="gateLetter" aria-hidden="true"></span>
+      <span class="site-chip__meta">
+        <strong id="gateHost"></strong>
+        <button type="button" class="site-chip__url" id="gateUrl" aria-expanded="false"></button>
+      </span>
+      <button type="button" class="site-chip__copy" id="gateCopy" hidden aria-label="Copy link">Copy</button>
+      <p class="site-chip__full" id="gateUrlFull" hidden></p>
+    </div>
+    <p class="pause__note" id="gateHint" hidden></p>
+    <p class="gate-missing" id="gateMissing" hidden>This tab didn’t keep a link to open. You can go to your garden instead.</p>
+    <div class="pause__actions">
+      <button class="btn btn--primary btn--xl" id="openReturn" type="button" hidden>Open this site</button>
+      <button class="btn btn--ghost btn--xl" id="openGarden" type="button">Open my garden</button>
+    </div>
+    <p class="pause__note" id="gateFoot">Your garden kept everything you already earned.</p>
+    <p class="sr-only" role="status" id="gateStatus"></p>
   </main>
   <noscript><p class="noscript">QFlou needs JavaScript to run. Nothing is sent anywhere; everything stays in this browser.</p></noscript>
 </body>

@@ -73,10 +73,17 @@
         <div class="garden__head">
           <h1 id="gardenTitle" class="display">My Garden</h1>
           <div class="unlocks" id="unlocks">
-            <h2 class="unlocks__title" id="unlocksTitle">Trees to unlock</h2>
+            <h2 class="unlocks__title" id="unlocksTitle">Garden collection</h2>
             <ul class="unlock-list" id="unlockList" aria-labelledby="unlocksTitle"></ul>
             <button class="link-btn unlocks__sample" id="sampleBtn" type="button">See a sample garden</button>
           </div>
+        </div>
+        <div class="session-banner" id="sessionBanner" hidden role="status">
+          <div class="session-banner__text">
+            <p class="eyebrow" id="sessionBannerEyebrow">Session ended</p>
+            <p id="sessionBannerBody"></p>
+          </div>
+          <button type="button" class="session-banner__close" id="sessionBannerClose" aria-label="Dismiss">×</button>
         </div>
         <div class="stage" id="stage">
           <div class="stage__island" id="island"></div>
@@ -202,6 +209,31 @@
             </form>
             <ul class="sites" id="siteList" aria-label="Distracting sites"></ul>
           </div>
+          <div class="card" id="focusPrefsCard">
+            <h2 class="card__title">Focus and sound</h2>
+            <label class="switch">
+              <input type="checkbox" id="fullScreenToggle" role="switch" aria-describedby="fullScreenText">
+              <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
+              <span class="switch__label">Start focus in full screen</span>
+            </label>
+            <p class="card__text" id="fullScreenText">Optional. You can switch to your work tab anytime.</p>
+            <h3 class="card__subtitle">Sound</h3>
+            <label class="switch">
+              <input type="checkbox" id="soundToggle" role="switch" aria-describedby="soundText">
+              <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
+              <span class="switch__label">Play a sound when focus ends</span>
+            </label>
+            <p class="card__text" id="soundText">A short water-drop sound, made right in this page (no sound file). It plays once, when a session is completed while this page is open.</p>
+            <fieldset class="levels" id="soundLevels">
+              <legend class="levels__legend">Volume</legend>
+              <label class="levels__opt"><input type="radio" name="soundLevel" value="low"> Low</label>
+              <label class="levels__opt"><input type="radio" name="soundLevel" value="medium"> Medium</label>
+              <label class="levels__opt"><input type="radio" name="soundLevel" value="high"> High</label>
+            </fieldset>
+            <div class="btn-row">
+              <button class="btn btn--secondary btn--sm" id="soundPreview" type="button">Preview</button>
+            </div>
+          </div>
           <div class="card">
             <h2 class="card__title">Demo mode</h2>
             <p class="card__text">Fast-forwards the timer so 1 focus minute takes 1 second. Handy for recording a video or trying the full loop quickly. Can’t be changed during a session.</p>
@@ -243,7 +275,7 @@
   </footer>
 
   <!-- Simulated pause screen (stands in for the extension's blocked page) -->
-  <dialog class="pause-dialog" id="pauseDialog" aria-labelledby="pauseTitle">
+  <dialog class="pause-dialog" id="pauseDialog" aria-labelledby="pauseTitle" tabindex="-1">
   <div class="pause card" id="pause">
     <div class="pause__art" aria-hidden="true">
       <svg class="pause__drop" id="drop" viewBox="0 0 120 140" focusable="false">
@@ -267,6 +299,42 @@
     </div>
     <p class="pause__note" id="note">This is a gentle pause, not a wall. “Continue anyway” starts one 5-minute break for all your listed sites and evaporates 1 raindrop from this session’s reward (1 each time, never more). After 5 minutes they’re paused again. Here the site is simulated.</p>
     <p class="sr-only" role="status" id="status"></p>
+  </div>
+  <div class="pause card is-gate" id="gate" hidden>
+    <div class="pause__art" aria-hidden="true">
+      <svg class="pause__drop" viewBox="0 0 120 140" focusable="false">
+        <path d="M60 8C46 30 22 52 22 82a38 38 0 0 0 76 0C98 52 74 30 60 8Z" fill="#6FB7F0"/>
+        <path d="M60 8C74 30 98 52 98 82a38 38 0 0 1-38 38Z" fill="#4C9BE0"/>
+        <ellipse cx="44" cy="80" rx="7" ry="12" fill="#fff" opacity=".7"/>
+        <g class="drop-eyes-rest">
+          <path d="M44 90c4-3 8-3 12 0" stroke="#1F3B57" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <path d="M66 90c4-3 8-3 12 0" stroke="#1F3B57" stroke-width="3" fill="none" stroke-linecap="round"/>
+        </g>
+        <path d="M54 102c4 3 10 3 14 0" stroke="#1F3B57" stroke-width="3" fill="none" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <p class="eyebrow" id="gateEyebrow">Session ended</p>
+    <h2 class="pause__title display" id="gateTitle" tabindex="-1">The gate is open.</h2>
+    <div class="gate-doors" aria-hidden="true"><span class="gate-doors__leaf gate-doors__leaf--l"></span><span class="gate-doors__leaf gate-doors__leaf--r"></span></div>
+    <p class="pause__text" id="gateLead"></p>
+    <ul class="end-rows" id="gateRows"></ul>
+    <div class="site-chip" id="gateChip" hidden>
+      <span class="site-chip__letter" id="gateLetter" aria-hidden="true"></span>
+      <span class="site-chip__meta">
+        <strong id="gateHost"></strong>
+        <button type="button" class="site-chip__url" id="gateUrl" aria-expanded="false"></button>
+      </span>
+      <button type="button" class="site-chip__copy" id="gateCopy" hidden aria-label="Copy link">Copy</button>
+      <p class="site-chip__full" id="gateUrlFull" hidden></p>
+    </div>
+    <p class="pause__note" id="gateHint" hidden></p>
+    <p class="gate-missing" id="gateMissing" hidden>This tab didn’t keep a link to open. You can go to your garden instead.</p>
+    <div class="pause__actions">
+      <button class="btn btn--primary btn--xl" id="openReturn" type="button" hidden>Open this site</button>
+      <button class="btn btn--ghost btn--xl" id="openGarden" type="button">Open my garden</button>
+    </div>
+    <p class="pause__note" id="gateFoot">Your garden kept everything you already earned.</p>
+    <p class="sr-only" role="status" id="gateStatus"></p>
   </div>
   </dialog>
 

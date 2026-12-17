@@ -7,7 +7,8 @@
   var E = FT.engine;
   var $ = function (sel) { return document.querySelector(sel); };
   var NEWTAB = chrome.runtime.getURL('newtab.html');
-  var TIMING = { TICK_MS: 250, FINISHED_MS: 1500, EVAPORATE_MS: 900, EVAPORATE_REDUCED_MS: 50 };
+  // TICK_MS: pause/gate refresh. EVAPORATE_MS / EVAPORATE_REDUCED_MS: end animation (reduced motion uses the shorter one).
+  var TIMING = { TICK_MS: 250, EVAPORATE_MS: 900, EVAPORATE_REDUCED_MS: 50 };
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   // Never act inside a frame: the pause page must be a real tab you are looking at.
@@ -15,21 +16,24 @@
   try { framed = window.top !== window.self; } catch (e) { framed = true; }
   if (framed) { document.body.textContent = ''; return; }
 
-  var raw = location.hash.slice(1);
-  var target = /^https?:\/\//i.test(raw) ? raw : '';
+  var rawHash = FT.rawTargetFromPage(location.href);
+  var target = ''; // locked in once the site list is known (http(s) + listed host only)
   var host = '';
-  try { host = target ? new URL(target).hostname.replace(/^www\./, '').replace(/\.$/, '') : ''; } catch (e) { target = ''; }
   var params = new URLSearchParams(location.search);
   var again = params.has('again'); // the shared 5-minute break just ran out
   // 0.3.5 Tab guard: the worker sent this tab here when you switched to it; `from` is the id of the tab you were on.
   var guarded = params.has('guard');
   var fromTab = /^[0-9]{1,12}$/.test(params.get('from') || '') ? Number(params.get('from')) : null;
   var lastPaused = null;
-  var ending = false; // End session confirmed: the page is on its way to the site
+  var ending = false; // End session confirmed, waiting to show the return card
+  var gated = false; // 0.3.8: the return card is showing (no auto-redirect)
+  var keysLockedUntil = 0;
   var domain = '';
   var leaving = false;
   var busy = false;
   var finishedAt = 0;
+  var givenUp = false; // confirmEnd must never call giveup twice (pageshow / double click)
+  var urlExpanded = false;
 
   var word = function (n, one) { return n === 1 ? one : one + 's'; };
   var plural = function (n, one) { return n + ' ' + word(n, one); };
@@ -39,14 +43,103 @@
       shared break for every listed site. */
   var closesAt = function (s, now) { return Math.min(s.endsAt, now + FT.continueLength()); };
 
+  function lockTarget(sites) {
+    target = FT.returnUrl(rawHash, sites);
+    host = target ? FT.displayHost(target, sites) : '';
+  }
+
+  function awaitSync() {
+    return chrome.runtime.sendMessage({ type: 'sync' }).then(function (r) {
+      return !!(r && r.ok !== false);
+    }, function () { return false; });
+  }
+
+  function rulesGone(d) {
+    if (!d) return Promise.resolve(true);
+    var needle = ')?' + d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(:';
+    return chrome.declarativeNetRequest.getSessionRules().then(function (rules) {
+      return !rules.some(function (r) { return r.condition.regexFilter && r.condition.regexFilter.indexOf(needle) >= 0; });
+    }, function () { return false; });
+  }
+
+  function prefetchLift() {
+    return E.flush().then(function () { return awaitSync(); });
+  }
+
+  function openFailed() {
+    busy = false;
+    if ($('#openReturn')) $('#openReturn').disabled = Date.now() < keysLockedUntil;
+    if ($('#gateStatus')) $('#gateStatus').textContent = "Couldn't open the site yet. Try again.";
+  }
+
+  /** Fresh site list from storage at click time (not only the in-memory copy from when the card appeared). */
+  function currentSites() {
+    // Fail-closed: a storage read error must not fall back to a stale in-memory list (that could still
+    // match the locked target and navigate). openReturnUrl's catch then shows "Try again."
+    if (!(chrome.storage && chrome.storage.local)) {
+      return Promise.reject(new Error('no storage'));
+    }
+    return chrome.storage.local.get(FT.STORAGE_KEY).then(function (o) {
+      var st = FT.normalizeState(o[FT.STORAGE_KEY]);
+      return (st.settings && st.settings.sites) || [];
+    });
+  }
+
+  /** Spec: no valid listed target → hide Open [domain], leave only Open my garden. Do not navigate. */
+  function withdrawOpenReturn() {
+    busy = false;
+    target = '';
+    host = '';
+    domain = '';
+    if ($('#gateChip')) $('#gateChip').hidden = true;
+    if ($('#gateCopy')) $('#gateCopy').hidden = true;
+    if ($('#gateUrlFull')) $('#gateUrlFull').hidden = true;
+    if ($('#gateHint')) $('#gateHint').hidden = true;
+    if ($('#openReturn')) { $('#openReturn').hidden = true; $('#openReturn').disabled = true; }
+    if ($('#gateMissing')) {
+      $('#gateMissing').hidden = false;
+      $('#gateMissing').textContent = 'This site is no longer on your list. You can go to your garden instead.';
+    }
+    if ($('#openGarden')) {
+      $('#openGarden').hidden = false;
+      $('#openGarden').disabled = Date.now() < keysLockedUntil;
+      if (Date.now() >= keysLockedUntil) $('#openGarden').focus();
+    }
+    if ($('#gateStatus')) $('#gateStatus').textContent = 'This site is no longer on your list.';
+  }
+
   function go(url) {
     if (leaving) return;
+    // 0.3.8: only http(s) return addresses, or the garden page. Never javascript:/data:/chrome:.
+    if (url && url !== NEWTAB && !FT.isSafeOpenUrl(url)) return;
     leaving = true;
     location.replace(url || NEWTAB);
   }
 
+  /** Await flush + sync, confirm the DNR rule is gone, then open the locked return address. */
+  function openReturnUrl() {
+    if (leaving || busy) return;
+    if (Date.now() < keysLockedUntil) return;
+    if (!target) return;
+    busy = true;
+    if ($('#openReturn')) $('#openReturn').disabled = true;
+    currentSites().then(function (sites) {
+      var nowUrl = FT.returnUrl(rawHash, sites);
+      if (!nowUrl || nowUrl !== target) { withdrawOpenReturn(); return; }
+      var d = FT.listedDomainOf(nowUrl, sites);
+      return prefetchLift().then(function (ok) {
+        if (!ok) { openFailed(); return; }
+        return rulesGone(d);
+      }).then(function (clear) {
+        if (clear === undefined) return;
+        if (!clear) { openFailed(); return; }
+        go(nowUrl);
+      });
+    }).catch(function () { openFailed(); });
+  }
+
   function update() {
-    if (leaving || ending) return;
+    if (leaving || gated) return;
     var st = E.load();
     var s = st.session;
     var now = Date.now();
@@ -55,24 +148,21 @@
     var clockBack = !!(s && FT.clockBeforePause(s, now));
     if (clockBack && $('#status').textContent !== FT.MSG.CLOCK_UNDO_STATUS) $('#status').textContent = FT.MSG.CLOCK_UNDO_STATUS;
     if (!s) {
-      // The new tab page may record the end first: a session that just completed still forwards to the site.
+      lockTarget(st.settings.sites);
+      domain = FT.listedDomainOf(target, st.settings.sites) || domain;
       var last = st.sessions && st.sessions[0];
-      var justDone = last && last.status === 'completed' && now - last.endedAt < 60000 && now >= last.endedAt - 1000;
-      if (!justDone) { if (!finishedAt) showNoSession(); return; } // ended early (e.g. "End session" in another tab)
+      var justEnded = last && now - last.endedAt < 120000 && now >= last.endedAt - 1000;
+      if (target || justEnded) { showGate(justEnded && last && last.status === 'completed' ? 'finished' : 'ended'); return; }
+      if (!finishedAt) showNoSession();
+      return;
     }
-    if (!s || now >= s.endsAt) {
+    if (now >= s.endsAt) {
       if (finishedAt) return;
       finishedAt = now;
-      $('#pauseTitle').textContent = 'Session finished. Enjoy!';
-      $('#again').hidden = true;
-      $('#left').textContent = 'Your focus time is over, taking you to the site.';
-      $('#status').textContent = 'Session finished. Opening the site.';
-      $('#continue').hidden = true;
-      $('#back').hidden = true;
-      $('#endSession').hidden = true;
-      $('#endConfirm').hidden = true;
-      setTimeout(function () { E.reconcile(); E.flush().then(function () { go(target); }); }, TIMING.FINISHED_MS);
-      $('#pause').hidden = false;
+      ending = true;
+      E.reconcile();
+      lockTarget(E.load().settings.sites);
+      prefetchLift().then(function () { showGate('finished'); }, function () { showGate('finished'); });
       return;
     }
     // Already opened with "Continue anyway" (e.g. from another tab): go straight there, no extra cost.
@@ -133,7 +223,7 @@
 
   /** UX-04: outside a focus session (a stale rule) the page never blocks: it offers the site instead. */
   function showNoSession() {
-    if (leaving) return;
+    if (leaving || gated) return;
     $('#pause').hidden = false;
     $('#pauseEyebrow').textContent = FT.APP_NAME;
     $('#pauseTitle').textContent = 'No focus session right now';
@@ -145,19 +235,26 @@
     $('#endSession').parentNode.hidden = true;
     $('#endConfirm').hidden = true;
     var b = $('#openSite');
-    b.hidden = !target;
-    b.textContent = 'Open ' + (host || 'this site');
+    b.hidden = false;
+    b.textContent = 'Open my garden';
     document.title = FT.APP_NAME;
-    if (!b.hidden) b.focus();
+    b.focus();
   }
 
   function main() {
     var st = E.reconcile();
     var s = st.session;
-    domain = st.settings.sites.filter(function (d) { return host && FT.hostMatches(host, d); })
-      .sort(function (a, b) { return b.length - a.length; })[0] || '';
-    if (!s) { showNoSession(); return; } // no session (stale rule): don't get in the way
-    if (Date.now() >= s.endsAt) { go(target); return; } // time is up: the site opens
+    lockTarget(st.settings.sites);
+    domain = FT.listedDomainOf(target, st.settings.sites);
+    if (!s) {
+      var last0 = st.sessions && st.sessions[0];
+      var now0 = Date.now();
+      var just0 = last0 && now0 - last0.endedAt < 120000 && now0 >= last0.endedAt - 1000;
+      if (target || just0) { showGate(just0 && last0 && last0.status === 'completed' ? 'finished' : 'ended'); return; }
+      showNoSession();
+      return;
+    }
+    if (Date.now() >= s.endsAt) { E.reconcile(); prefetchLift().then(function () { showGate('finished'); }, function () { showGate('finished'); }); return; }
     $('#pause').hidden = false;
     var shown = domain || host || 'This site';
     $('#site').textContent = shown;
@@ -253,19 +350,134 @@
     $('#pause').hidden = false;
     $('#endSession').focus();
   });
+  // showGate: keep reward copy and ack rules in sync with the web app.js copy.
+  // Only kind === 'ended' acks the event and flushes; a natural 'finished' gate does not.
+  function showGate(kind) {
+    if (leaving || gated) return;
+    gated = true;
+    ending = true;
+    var st = E.load();
+    var rec = st.sessions && st.sessions[0];
+    var ev = st.lastEvent;
+    $('#pause').hidden = true;
+    $('#endConfirm').hidden = true;
+    $('#gate').hidden = false;
+    $('#gateEyebrow').textContent = kind === 'finished' ? 'Session finished' : 'Session ended';
+    $('#gateTitle').textContent = 'The gate is open.';
+    var focusedMs = rec ? rec.focusedMinutes * FT.MS_PER_MIN : 0;
+    var totalMs = rec ? rec.minutes * FT.MS_PER_MIN : 0;
+    var passed = rec && rec.status !== 'incomplete';
+    var lead;
+    if (kind === 'finished' && rec && rec.status === 'completed') {
+      lead = 'You focused ' + FT.fmtClock(totalMs) + ' of ' + FT.fmtClock(totalMs) + '. Your focus time is over.';
+    } else if (rec) {
+      lead = 'You focused ' + FT.fmtClock(focusedMs) + ' of ' + FT.fmtClock(totalMs) + '. ' +
+        (passed ? 'You were past your safe point.' : 'This session didn’t reach the safe point.');
+    } else {
+      lead = '';
+    }
+    $('#gateLead').textContent = lead;
+    var drops = ev ? ev.drops : (rec ? rec.drops : 0);
+    var wilted = ev && ev.wiltAfter > ev.wiltBefore && !ev.seedSafe;
+    var completed = kind === 'finished' && rec && rec.status === 'completed';
+    var fullReward = rec && FT.rewardFor ? FT.rewardFor(rec.minutes) : '';
+    var rewardLabel = completed ? '+' + drops + ' raindrops' : (drops > 0 ? '+' + drops + ' kept' : '+0 this time');
+    var rewardSub = completed
+      ? 'Full reward for your ' + rec.minutes + '-min focus'
+      : (rec ? 'of +' + fullReward + ' if you had finished' : '');
+    var rows = [
+      ['Raindrops and trees you already have', 'All safe', 'is-ok'],
+      ['This session’s reward', rewardLabel, (completed || drops > 0) ? 'is-kept' : ''],
+      ['Your growing tree', wilted ? 'Wilted a little' : 'No wilting', wilted ? '' : 'is-ok']
+    ];
+    var list = $('#gateRows');
+    list.textContent = '';
+    rows.forEach(function (x) {
+      var li = document.createElement('li');
+      var a = document.createElement('span'); a.textContent = x[0];
+      if (x[0] === 'This session’s reward' && rewardSub) {
+        var sub = document.createElement('small');
+        sub.className = 'end-rows__sub';
+        sub.textContent = rewardSub;
+        a.appendChild(sub);
+      }
+      var b = document.createElement('b'); b.textContent = x[1]; if (x[2]) b.className = x[2];
+      li.appendChild(a); li.appendChild(b); list.appendChild(li);
+    });
+    lockTarget(st.settings.sites);
+    domain = FT.listedDomainOf(target, st.settings.sites) || domain;
+    var shown = domain || host;
+    if (target && shown) {
+      $('#gateChip').hidden = false;
+      $('#gateMissing').hidden = true;
+      $('#gateLetter').textContent = FT.displayLetter(shown);
+      $('#gateHost').textContent = shown;
+      urlExpanded = false;
+      if ($('#gateCopy')) { $('#gateCopy').hidden = false; $('#gateCopy').textContent = 'Copy'; $('#gateCopy').setAttribute('aria-label', 'Copy link'); }
+      paintChipUrl();
+      var btn = $('#openReturn');
+      btn.hidden = false;
+      btn.textContent = 'Open ' + shown;
+      btn.setAttribute('aria-label', 'Open ' + shown);
+      $('#gateHint').hidden = false;
+      $('#gateHint').textContent = 'It’s still on your list, and will pause again in your next session.';
+    } else {
+      $('#gateChip').hidden = true;
+      $('#gateHint').hidden = true;
+      $('#openReturn').hidden = true;
+      $('#gateMissing').hidden = false;
+      if ($('#gateCopy')) $('#gateCopy').hidden = true;
+      if ($('#gateUrlFull')) $('#gateUrlFull').hidden = true;
+    }
+    document.title = 'Session ended · ' + FT.APP_NAME;
+    $('#gateStatus').textContent = 'Session ended. The gate is open.';
+    if (kind === 'ended') {
+      try { E.ack(); } catch (e) { /* already seen, or no event */ }
+      if (E.flush) E.flush();
+    }
+    prefetchLift();
+    keysLockedUntil = Date.now() + FT.RETURN_KEY_LOCK_MS;
+    $('#openReturn').disabled = true;
+    $('#openGarden').disabled = true;
+    $('#gateTitle').focus();
+    setTimeout(function () {
+      if ($('#gate').hidden) return;
+      $('#openReturn').disabled = false;
+      $('#openGarden').disabled = false;
+      if (!$('#openReturn').hidden) $('#openReturn').focus();
+      else $('#openGarden').focus();
+    }, FT.RETURN_KEY_LOCK_MS);
+  }
+
   $('#confirmEnd').addEventListener('click', function () {
     if (busy) return;
     busy = true;
     ending = true;
-    try { E.giveup(); } catch (e) { /* ended elsewhere */ }
-    $('#status').textContent = 'Session ended. Opening the site.';
-    document.title = 'Session ended · ' + FT.APP_NAME;
-    E.flush().then(function () {
-      chrome.runtime.sendMessage({ type: 'sync' }).catch(function () { return null; });
-      return domain ? ruleLifted(domain, 4000) : null;
-    }).catch(function () { return null; }).then(function () { go(target); });
+    if (!givenUp) {
+      givenUp = true;
+      try { E.giveup(); } catch (e) { /* ended elsewhere */ }
+    }
+    prefetchLift().then(function () {
+      busy = false;
+      showGate('ended');
+    }, function () {
+      busy = false;
+      showGate('ended');
+    });
   });
-  $('#openSite').addEventListener('click', function () { go(target); });
+  $('#openReturn').addEventListener('click', function () { openReturnUrl(); });
+  $('#openGarden').addEventListener('click', function () {
+    if (Date.now() < keysLockedUntil) return;
+    go(NEWTAB);
+  });
+  document.addEventListener('keydown', function (e) {
+    if ($('#gate').hidden) return;
+    if ((e.key === 'Enter' || e.key === ' ') && Date.now() < keysLockedUntil) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+  $('#openSite').addEventListener('click', function () { if (target) openReturnUrl(); else go(NEWTAB); });
   $('#continue').addEventListener('click', function () {
     if (busy) return;
     busy = true;
@@ -311,6 +523,87 @@
       return ruleLifted(domain, 4000);
     }).catch(function () { return null; });
     Promise.all([wait, synced]).then(function () { go(target); });
+  });
+
+  // paintChipUrl / copyRawUrl: keep in sync with the web app.js copies. The URL line
+  // always stays at most two lines (fitTwoLines); the dashed box holds the full display href.
+  function paintChipUrl() {
+    var el = $('#gateUrl');
+    var box = $('#gateUrlFull');
+    if (!el || !target) return;
+    var path = FT.displayPath ? FT.displayPath(target) : target;
+    var href = FT.displayHref ? FT.displayHref(target) : target;
+    var tip = href === target ? href : (href + '\n' + target);
+    el.setAttribute('title', tip);
+    el.setAttribute('aria-expanded', urlExpanded ? 'true' : 'false');
+    if (box) {
+      if (urlExpanded) { box.hidden = false; box.textContent = href; }
+      else box.hidden = true;
+    }
+    if (FT.fitTwoLines) FT.fitTwoLines(el, path);
+    else el.textContent = path;
+  }
+
+  function copyRawUrl() {
+    var raw = target;
+    if (!raw) return;
+    var btn = $('#gateCopy');
+    var done = function (ok) {
+      if (!btn) return;
+      btn.textContent = ok ? 'Copied' : 'Copy';
+      btn.setAttribute('aria-label', ok ? 'Copied' : 'Copy link');
+      if (ok) setTimeout(function () {
+        if (btn.textContent === 'Copied') { btn.textContent = 'Copy'; btn.setAttribute('aria-label', 'Copy link'); }
+      }, 1600);
+    };
+    var fallback = function () {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = raw;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        done(!!ok);
+      } catch (e) { done(false); }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(raw).then(function () { done(true); }, fallback);
+    } else fallback();
+  }
+
+  if ($('#gateUrl')) {
+    $('#gateUrl').addEventListener('click', function (e) {
+      e.preventDefault();
+      urlExpanded = !urlExpanded;
+      paintChipUrl();
+    });
+  }
+  if ($('#gateCopy')) {
+    $('#gateCopy').addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      copyRawUrl();
+    });
+  }
+  window.addEventListener('resize', function () { if (!$('#gate').hidden) paintChipUrl(); });
+  window.addEventListener('pageshow', function (e) {
+    // First load is handled by main(). Only a bfcache restore should re-enter here.
+    // Never call giveup again. Do not fold this into main() (an early update() shows the ended gate).
+    if (gated) {
+      keysLockedUntil = Date.now() + FT.RETURN_KEY_LOCK_MS;
+      if ($('#openReturn')) $('#openReturn').disabled = true;
+      if ($('#openGarden')) $('#openGarden').disabled = true;
+      setTimeout(function () {
+        if ($('#gate').hidden) return;
+        if ($('#openReturn')) $('#openReturn').disabled = false;
+        if ($('#openGarden')) $('#openGarden').disabled = false;
+      }, FT.RETURN_KEY_LOCK_MS);
+      return;
+    }
+    if (e.persisted && !leaving && !ending) update();
   });
 
   E.ready.then(main);

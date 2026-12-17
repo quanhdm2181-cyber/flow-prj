@@ -24,8 +24,10 @@
 
   var state = FT.defaultState();
   var shownDrops = null;
-  var lastPlantedSeen = null; // in memory only; set on first render so old trees don't replay their animation
+  var lastPlantedSeen = null; // in memory only; set after the first real store load so old trees don't replay
   var renderedGardenKey = '';
+  var storeReady = false; // RF4-04: true after apply() has loaded a real store, not the default empty garden
+  var plantAnimKey = null; // resultKey whose newly planted trees should keep is-new while CONGRATS is open
   var closingFromSync = false;
   var journeyMode = null; // 'real' | 'demo' (null = follow demo mode)
   // 0.3.6: My Journey shows your real sessions only; the Real | Demo switch is hidden for now. Set this to true to
@@ -33,6 +35,13 @@
   var JOURNEY_MODE_SWITCH = false;
   var simIndex = 0;
   var pauseSite = '';
+  var gated = false;
+  var endedFromPause = false;
+  var endedPauseSite = ''; // 0.3.8 return card is showing
+  var keysLockedUntil = 0;
+  var urlExpanded = false;
+  var gateRawUrl = '';
+  var resultShownKey = null;
   var siteOpen = ''; // the simulated site currently shown (after "Continue anyway")
   var seenWindows = {}; // "domain@until" -> true for 5-minute windows this page has seen open
 
@@ -59,17 +68,31 @@
   var renderFailed = false;
   function apply(next) {
     var sampleMode = !!(next && next.sampleMode);
-    state = FT.normalizeState(next);
+    var incoming = FT.normalizeState(next);
+    // Stale storage events can still carry seen=false after this tab already showed and acked
+    // the same result (U210-001). Treat that copy as seen so the redraw stays idempotent.
+    if (storeReady && resultShownKey && incoming.lastEvent && !incoming.lastEvent.seen && resultKey(incoming) === resultShownKey) {
+      incoming.lastEvent = Object.assign({}, incoming.lastEvent, { seen: true });
+    }
+    state = incoming;
     state.sampleMode = sampleMode;
+    storeReady = true;
     var dlg = $('#resultDialog');
-    if (dlg.open && (!state.lastEvent || state.lastEvent.seen)) {
-      closingFromSync = true; // another tab already acknowledged it
+    // Close only when the result itself changed (a new session, or lastEvent gone). Do not close
+    // just because this tab (or another) marked it seen — CONGRATS stays until the user dismisses it.
+    if (dlg.open && resultKey(state) !== resultShownKey) {
+      closingFromSync = true;
       dlg.close();
     }
-    if ($('#pauseDialog').open && !state.session) closePause();
+    if ($('#pauseDialog').open && !state.session && !gated) {
+      var rec = state.sessions && state.sessions[0];
+      if (rec && Date.now() - rec.endedAt < 120000 && pauseSite) showGate(rec.status === 'completed' ? 'finished' : 'ended');
+      else closePause();
+    }
     if (!state.session) leaveFullscreen(); // 0.3.6
     if ($('#siteDialog').open && !state.session) closeSite();
     render();
+    try { maybePlayDone(); } catch (e) { /* the sound never blocks the page */ }
   }
 
   // Another tab changed our data: stay in sync (the timer, the chosen duration, demo mode...).
@@ -77,6 +100,9 @@
     if (e.key === null || E.KEYS.indexOf(e.key) >= 0) apply(E.reconcile());
   });
   document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) apply(E.reconcile());
+  });
+  window.addEventListener('pageshow', function () {
     if (!document.hidden) apply(E.reconcile());
   });
 
@@ -153,18 +179,19 @@
   var UNLOCK_ART = { oak: 'assets/trees/oak.webp', pine: 'assets/trees/pine.webp' };
   function renderUnlocks(gs) {
     var list = FT.unlockList(gs);
-    var key = (sampleView ? 'S:' : '') + list.map(function (u) { return u.id + (u.unlocked ? 1 : u.growing ? 2 : 0); }).join(',');
+    var key = (sampleView ? 'S:' : '') + list.map(function (u) { return u.id + ':' + u.count + (u.growing ? 'g' : ''); }).join(',');
     var ul = $('#unlockList');
     if (ul.dataset.key === key) return;
     ul.dataset.key = key;
     ul.innerHTML = list.map(function (u) {
-      var st = u.unlocked ? 'unlocked' : u.growing ? 'growing' : 'locked';
-      var label = u.unlocked ? 'Unlocked' : u.growing ? 'Growing now' : 'Locked';
+      var st = u.growing ? 'growing' : u.unlocked ? 'unlocked' : 'locked';
+      var label = u.growing ? (u.count ? 'Growing now · ' + u.count + ' planted' : 'Growing now')
+        : u.count > 1 ? 'Unlocked · ' + u.count + ' planted' : u.count === 1 ? 'Unlocked' : 'Not yet planted';
       var art = UNLOCK_ART[u.id] ? '<img src="' + UNLOCK_ART[u.id] + '" alt="" width="30" height="30" decoding="async">' : FT.treeSVG(u.id);
       return '<li class="tree-unlock is-' + st + '" data-species="' + esc(u.id) + '" data-state="' + st + '">'
         + '<span class="tree-unlock__art" aria-hidden="true">' + art + '</span>'
         + '<span><span class="tree-unlock__name">' + esc(u.name) + '</span>'
-        + '<span class="tree-unlock__meta">' + plural(u.need, 'raindrop') + ' · <span class="tree-unlock__state">' + label + '</span></span></span></li>';
+        + '<span class="tree-unlock__meta"><span class="tree-unlock__state">' + label + '</span></span></span></li>';
     }).join('');
   }
   /** 0.3.6 (same as the extension): up to 12 trees use the hand-placed spots; a fuller garden is laid out in rows
@@ -195,12 +222,39 @@
     return cs.slice(0, n).map(function (c) { return [Math.round(c[0] * 100) / 100, Math.round(c[1] * 100) / 100, Math.round(scale * 1000) / 1000, p]; });
   }
 
+  // lastPlantedBeforeEvent / plantTimesForEvent / plantAnimActive / treeIsNew: keep in sync with the extension app.js copies (RF4-07).
+  function lastPlantedBeforeEvent(st) {
+    var garden = (st && st.garden) || [];
+    var nNew = (st.lastEvent && st.lastEvent.unlocked && st.lastEvent.unlocked.length) || 0;
+    var times = garden.map(function (t) { return t.plantedAt; }).sort(function (a, b) { return b - a; });
+    if (!times.length || nNew <= 0) return times[0] || 0;
+    if (times.length <= nNew) return 0;
+    return times[nNew];
+  }
+  function plantTimesForEvent(st) {
+    var garden = (st && st.garden) || [];
+    var nNew = (st.lastEvent && st.lastEvent.unlocked && st.lastEvent.unlocked.length) || 0;
+    if (nNew <= 0) return [];
+    var times = garden.map(function (t) { return t.plantedAt; }).sort(function (a, b) { return b - a; });
+    return times.slice(0, nNew);
+  }
+  function plantAnimActive() {
+    if (!plantAnimKey) return false;
+    var dlg = document.getElementById('resultDialog');
+    // RF5-05: showResult() sets plantAnimKey = resultShownKey, so comparing the two is enough.
+    return !!(dlg && dlg.open && resultShownKey === plantAnimKey);
+  }
+  function treeIsNew(tree) {
+    // Mark the new tree from the event/modal key, not lastPlantedSeen + pendingEvent() (RF4-01 / U210-001).
+    if (plantAnimActive()) return plantTimesForEvent(state).indexOf(tree.plantedAt) >= 0;
+    return lastPlantedSeen !== null && tree.plantedAt > lastPlantedSeen && !pendingEvent();
+  }
   function renderGarden() {
     var gs = sampleView || state;
     var garden = gs.garden;
     var key = (sampleView ? 'S:' : '') + garden.map(function (t) { return t.plantedAt; }).join(',');
     var newest = garden.reduce(function (m, t) { return Math.max(m, t.plantedAt); }, 0);
-    if (lastPlantedSeen === null) lastPlantedSeen = pendingEvent() ? 0 : newest;
+    if (lastPlantedSeen === null && storeReady) lastPlantedSeen = pendingEvent() ? lastPlantedBeforeEvent(state) : newest;
     if (key !== renderedGardenKey) {
       renderedGardenKey = key;
       var list = $('#trees');
@@ -215,7 +269,7 @@
         var sp = FT.speciesById(tree.species);
         var li = document.createElement('li');
         li.className = 'tree' + (garden.length > SLOTS.length ? ' is-compact' : '');
-        if (!sampleView && tree.plantedAt > lastPlantedSeen && !pendingEvent()) li.classList.add('is-new');
+        if (!sampleView && treeIsNew(tree)) li.classList.add('is-new');
         li.style.cssText = 'left:' + x + '%;top:' + y + '%;--s:' + s + ';z-index:' + Math.round(y) + ';--d:' + (-i * 0.9).toFixed(1) + 's';
         // FTW-008: trees are list items (name read by screen readers), not overlapping buttons.
         li.innerHTML = '<span class="tree__btn">' + FT.treeSVG(tree.species) + '</span>'
@@ -243,13 +297,13 @@
         if (same) { keep.tabIndex = -1; same.tabIndex = 0; keep = same; }
         keep.focus();
       }
-      if (!sampleView && !pendingEvent() && newest > lastPlantedSeen) lastPlantedSeen = newest;
+      if (!sampleView && !pendingEvent() && lastPlantedSeen !== null && newest > lastPlantedSeen) lastPlantedSeen = newest;
     }
     $('#trees').setAttribute('aria-label', (sampleView ? 'Sample garden: ' : 'Planted trees: ') + plural(garden.length, 'tree'));
     renderUnlocks(gs);
 
     // Q36-03: while the sample is open its own growing tree is shown, never yours.
-    var sp = FT.speciesFor(gs.nextIndex);
+    var sp = FT.currentSpecies(gs);
     var need = FT.costFor(gs.nextIndex);
     var have = Math.min(gs.drops, need);
     var progress = have / need;
@@ -447,8 +501,9 @@
     }
     if (now >= s.endsAt && !settling) {
       settling = true;
-      // Let the pause screen show "Session finished" briefly before settling.
-      setTimeout(function () { settling = false; apply(E.reconcile()); }, $('#pauseDialog').open ? 1500 : 0);
+      apply(E.reconcile());
+      if ($('#pauseDialog').open) showGate('finished');
+      settling = false;
     }
   }
 
@@ -604,6 +659,11 @@
     var sites = state.settings.sites;
     $('#demoToggle').checked = state.settings.demo;
     $('#demoToggle').disabled = !!state.session;
+    // 0.3.8: Focus and sound
+    $('#fullScreenToggle').checked = !!state.settings.fullScreen;
+    $('#soundToggle').checked = !!state.settings.sound;
+    var lvl = state.settings.soundLevel || 'low';
+    document.querySelectorAll('input[name="soundLevel"]').forEach(function (r) { r.checked = r.value === lvl; });
     var x = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
     $('#siteList').innerHTML = sites.map(function (d) {
       return '<li class="site"><span class="site__dot" aria-hidden="true"></span>' + esc(d)
@@ -626,6 +686,10 @@
     $('#fsLeft').hidden = !fromFullscreen;
     var dlg = $('#pauseDialog');
     document.body.classList.remove('is-evaporating');
+    gated = false;
+    if ($('#gate')) $('#gate').hidden = true;
+    if ($('#pause')) $('#pause').hidden = false;
+    dlg.setAttribute('aria-labelledby', 'pauseTitle');
     $('#pauseTitle').textContent = 'Your garden is waiting.';
     $('#again').hidden = !again;
     $('#again').textContent = again ? 'Your ' + FT.CONTINUE_MINUTES + '-minute break is up.' : '';
@@ -645,13 +709,7 @@
     if (!s) return;
     var now = Date.now();
     if (now >= s.endsAt) {
-      $('#pauseTitle').textContent = 'Session finished. Enjoy!';
-      $('#again').hidden = true;
-      $('#left').textContent = 'Your focus time is over. In the extension, the site would open now.';
-      $('#status').textContent = 'Session finished.';
-      $('#continue').hidden = true;
-      $('#back').hidden = true;
-      $('#pauseEnd').hidden = true;
+      showGate('finished');
       return;
     }
     var left = Math.max(0, FT.sessionLength(s) - FT.focusElapsed(s, now)) * s.speed;
@@ -668,9 +726,116 @@
       : FT.fmtClock(left) + ' left in your ' + s.minutes + '-min focus, with +' + plural(reward, 'raindrop') + ' waiting.';
   }
   function closePause() {
+    var leaveGate = gated;
     var dlg = $('#pauseDialog');
     if (dlg.open) dlg.close();
+    gated = false;
+    pauseSite = '';
+    if ($('#gate')) $('#gate').hidden = true;
+    if ($('#pause')) $('#pause').hidden = false;
     document.body.classList.remove('is-evaporating');
+    // Only after leaving The gate is open: the garden result card can appear.
+    if (leaveGate) {
+      try { showResult(); } catch (err) { try { console.warn('QFlou result problem', err); } catch (e) { /* ignore */ } }
+      try { showSessionBanner(); } catch (err) { try { console.warn('QFlou banner problem', err); } catch (e) { /* ignore */ } }
+    }
+  }
+
+  // showGate: keep reward copy and ack rules in sync with the extension blocked.js copy.
+  // Only kind === 'ended' acks the event and flushes; a natural 'finished' gate does not.
+  function showGate(kind) {
+    var already = gated && $('#gate') && !$('#gate').hidden;
+    gated = true;
+    var rec = state.sessions && state.sessions[0];
+    var ev = state.lastEvent;
+    $('#pause').hidden = true;
+    $('#gate').hidden = false;
+    $('#gateEyebrow').textContent = kind === 'finished' ? 'Session finished' : 'Session ended';
+    $('#gateTitle').textContent = 'The gate is open.';
+    var focusedMs = rec ? rec.focusedMinutes * FT.MS_PER_MIN : 0;
+    var totalMs = rec ? rec.minutes * FT.MS_PER_MIN : 0;
+    var passed = rec && rec.status !== 'incomplete';
+    var lead = '';
+    if (kind === 'finished' && rec && rec.status === 'completed') {
+      lead = 'You focused ' + FT.fmtClock(totalMs) + ' of ' + FT.fmtClock(totalMs) + '. Your focus time is over.';
+    } else if (rec) {
+      lead = 'You focused ' + FT.fmtClock(focusedMs) + ' of ' + FT.fmtClock(totalMs) + '. ' +
+        (passed ? 'You were past your safe point.' : 'This session didn’t reach the safe point.');
+    }
+    $('#gateLead').textContent = lead;
+    var drops = ev ? ev.drops : (rec ? rec.drops : 0);
+    var wilted = ev && ev.wiltAfter > ev.wiltBefore && !ev.seedSafe;
+    var completed = kind === 'finished' && rec && rec.status === 'completed';
+    var fullReward = rec && FT.rewardFor ? FT.rewardFor(rec.minutes) : '';
+    var rewardLabel = completed ? '+' + drops + ' raindrops' : (drops > 0 ? '+' + drops + ' kept' : '+0 this time');
+    var rewardSub = completed
+      ? 'Full reward for your ' + rec.minutes + '-min focus'
+      : (rec ? 'of +' + fullReward + ' if you had finished' : '');
+    var rows = [
+      ['Raindrops and trees you already have', 'All safe', 'is-ok'],
+      ['This session’s reward', rewardLabel, (completed || drops > 0) ? 'is-kept' : ''],
+      ['Your growing tree', wilted ? 'Wilted a little' : 'No wilting', wilted ? '' : 'is-ok']
+    ];
+    var list = $('#gateRows');
+    list.textContent = '';
+    rows.forEach(function (x) {
+      var li = document.createElement('li');
+      var a = document.createElement('span'); a.textContent = x[0];
+      if (x[0] === 'This session’s reward' && rewardSub) {
+        var sub = document.createElement('small');
+        sub.className = 'end-rows__sub';
+        sub.textContent = rewardSub;
+        a.appendChild(sub);
+      }
+      var b = document.createElement('b'); b.textContent = x[1]; if (x[2]) b.className = x[2];
+      li.appendChild(a); li.appendChild(b); list.appendChild(li);
+    });
+    var site = pauseSite || '';
+    var url = site && FT.isSafeOpenUrl('https://' + site) ? 'https://' + site + '/' : '';
+    gateRawUrl = url;
+    if (site && url) {
+      $('#gateChip').hidden = false;
+      $('#gateMissing').hidden = true;
+      $('#gateLetter').textContent = FT.displayLetter(site);
+      $('#gateHost').textContent = site;
+      urlExpanded = false;
+      if ($('#gateCopy')) { $('#gateCopy').hidden = false; $('#gateCopy').textContent = 'Copy'; $('#gateCopy').setAttribute('aria-label', 'Copy link'); }
+      paintChipUrl();
+      var btn = $('#openReturn');
+      btn.hidden = false;
+      btn.textContent = 'Open ' + site;
+      $('#gateHint').hidden = false;
+      $('#gateHint').textContent = 'It’s still on your list, and will pause again in your next session. Here the site is simulated.';
+    } else {
+      $('#gateChip').hidden = true;
+      $('#gateHint').hidden = true;
+      $('#openReturn').hidden = true;
+      $('#gateMissing').hidden = false;
+      if ($('#gateCopy')) $('#gateCopy').hidden = true;
+      if ($('#gateUrlFull')) $('#gateUrlFull').hidden = true;
+      gateRawUrl = '';
+    }
+    $('#gateStatus').textContent = 'Session ended. The gate is open.';
+    if (kind === 'ended') {
+      try { E.ack(); } catch (e) { /* already seen */ }
+      if (E.flush) E.flush();
+      state = E.load();
+    }
+    var dlg = $('#pauseDialog');
+    dlg.setAttribute('aria-labelledby', 'gateTitle');
+    if (!dlg.open) dlg.showModal();
+    if (already) return;
+    keysLockedUntil = Date.now() + FT.RETURN_KEY_LOCK_MS;
+    if ($('#openReturn')) $('#openReturn').disabled = true;
+    if ($('#openGarden')) $('#openGarden').disabled = true;
+    $('#gateTitle').focus();
+    setTimeout(function () {
+      if ($('#gate').hidden) return;
+      if ($('#openReturn')) $('#openReturn').disabled = false;
+      if ($('#openGarden')) $('#openGarden').disabled = false;
+      if ($('#openReturn') && !$('#openReturn').hidden) $('#openReturn').focus();
+      else if ($('#openGarden')) $('#openGarden').focus();
+    }, FT.RETURN_KEY_LOCK_MS);
   }
   $('#pauseDialog').addEventListener('close', function () {
     document.body.classList.remove('is-evaporating');
@@ -679,11 +844,13 @@
     var b = state.session ? $('#simBtn') : $('#startBtn');
     if (b && !b.disabled && !$('#resultDialog').open) b.focus({ preventScroll: true });
   });
-  $('#pauseDialog').addEventListener('cancel', function (e) { if ($('#continue').disabled) e.preventDefault(); });
+  $('#pauseDialog').addEventListener('cancel', function (e) { if ($('#continue').disabled || gated) e.preventDefault(); });
   $('#simBtn').addEventListener('click', function () { openPause(); });
   // 0.3.6: "End session" on the pause screen asks first, with the same dialog as the focus card.
   $('#pauseEnd').addEventListener('click', function () {
     if (!state.session) return;
+    endedFromPause = true;
+    endedPauseSite = pauseSite || '';
     closePause();
     $('#giveUpText').textContent = giveUpText();
     $('#giveUpDialog').showModal();
@@ -779,10 +946,24 @@
     return '<div class="drops-fall" aria-hidden="true">' + html + '</div>';
   }
 
+  function resultKey(st) { return st.lastEvent ? ((st.sessions[0] && st.sessions[0].id) || '') + ':' + st.lastEvent.type : null; }
   function showResult() {
     var ev = state.lastEvent;
     var dlg = $('#resultDialog');
-    if (!ev || ev.seen || dlg.open) return;
+    if (!ev || ev.seen || dlg.open || document.hidden) return;
+    if (gated) return; // stay on The gate is open until they leave the return card
+    // RF4-09: another visible page may have already acked this result; re-read and skip the modal (banner follows).
+    // RF5-07: this only updates `state`; the garden and banner are drawn by the next render / showSessionBanner().
+    // It narrows, but does not close, the gap where two visible pages both read seen=false before either acks (U210-004).
+    try {
+      var live = E.load();
+      if (live && live.lastEvent && live.lastEvent.seen && resultKey(live) === resultKey(state)) {
+        var sampleMode = state.sampleMode;
+        state = FT.normalizeState(live);
+        state.sampleMode = sampleMode;
+        return;
+      }
+    } catch (e) { /* keep the in-memory copy */ }
     if ($('#pauseDialog').open) closePause();
     if ($('#siteDialog').open) closeSite();
     if ($('#giveUpDialog').open) $('#giveUpDialog').close();
@@ -791,7 +972,7 @@
     var facts = [];
     var list = ev.unlocked || [];
     var unlocked = list.length ? (list.find(function (u) { return u.firstOfKind; }) || list[list.length - 1]) : null;
-    var nextSp = FT.speciesFor(state.nextIndex);
+    var nextSp = FT.currentSpecies(state);
     var toGo = FT.costFor(state.nextIndex) - Math.min(state.drops, FT.costFor(state.nextIndex));
     var focusedMin = Math.floor(rec.focusedMinutes || 0);
     var eyebrow, title, text, html;
@@ -844,18 +1025,183 @@
     $('#resultFacts').innerHTML = facts.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('');
     $('#resultOk').textContent = unlocked ? 'Plant it in my garden' : 'Back to my garden';
     $('#timerStatus').textContent = '';
+    resultShownKey = resultKey(state);
+    plantAnimKey = resultShownKey;
     dlg.showModal();
+    try { state = E.ack() || state; } catch (e) { /* already seen */ }
+    // is-new is tied to plantAnimKey so a later redraw keeps it while CONGRATS is open (RF4-01).
+    renderedGardenKey = '';
+    renderGarden();
   }
 
   $('#resultDialog').addEventListener('close', function () {
-    renderedGardenKey = ''; // re-render so the new tree plays its planting animation
-    if (closingFromSync) { closingFromSync = false; renderGarden(); return; }
+    // 0.3.8: closing the result yourself ("Back to my garden", Esc) means this tab has seen it: the completed
+    // banner is not shown again here (same as pressing its ×). Closed by a sync from another tab: unchanged.
+    if (!closingFromSync && resultShownKey && !$('#resultDialog').open) {
+      bannerDismissedKey = resultShownKey;
+      try { sessionStorage.setItem('flowtab-banner', bannerDismissedKey); } catch (e) {}
+    }
+    if (!$('#resultDialog').open) resultShownKey = null;
+    if (!document.getElementById('resultDialog').open) plantAnimKey = null; // RF5-05
+    if (closingFromSync) { closingFromSync = false; try { showSessionBanner(); } catch (e) {} return; }
     run(E.ack);
+    try { showSessionBanner(); } catch (err) { try { console.warn('QFlou banner problem', err); } catch (e) { /* ignore */ } }
     // P0-1b: hand focus straight back to the chosen duration so the next click/keypress lands.
     var r = document.querySelector('input[name="duration"]:checked');
     if (r && !$('#view-garden').hidden && !state.session) r.focus({ preventScroll: true });
   });
   $('#resultOk').addEventListener('click', function () { $('#resultDialog').close(); });
+
+  // the 8 s auto-hide countdown belongs to ONE result key. Every path that hides the banner stops it,
+  // and the timer only dismisses the key it was armed for, so an old banner's timer can never hide (and sessionStorage-lock)
+  // the banner of a newer result.
+  // the countdown only runs while the page is visible (visibilityState === 'visible'); it pauses when the
+  // page is hidden and resumes with what is left, so a banner drawn in a background tab is still there when the tab is seen.
+  var BANNER_MS = 8000;
+  var bannerDismissedKey = null;
+  var bannerHideTimer = null;
+  var bannerArmedKey = null; // result key the countdown belongs to (null = nothing armed)
+  var bannerLeftMs = 0;      // countdown left (only ticks while the page is visible)
+  var bannerRunSince = 0;
+  function bannerClearTimer() {
+    if (bannerHideTimer) { clearTimeout(bannerHideTimer); bannerHideTimer = null; }
+  }
+  function bannerStop() { bannerClearTimer(); bannerArmedKey = null; bannerLeftMs = 0; }
+  function bannerPause() {
+    if (!bannerHideTimer) return;
+    bannerLeftMs = Math.max(0, bannerLeftMs - (Date.now() - bannerRunSince));
+    bannerClearTimer();
+  }
+  function bannerRun() {
+    if (!bannerArmedKey || bannerHideTimer || document.visibilityState !== 'visible') return;
+    var armed = bannerArmedKey;
+    bannerRunSince = Date.now();
+    bannerHideTimer = setTimeout(function () {
+      bannerHideTimer = null;
+      dismissSessionBanner(armed);
+    }, bannerLeftMs);
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') bannerRun(); else bannerPause();
+  });
+  // showSessionBanner: keep the completed-banner branch in sync with the extension app.js copy (RF4-07).
+  function showSessionBanner() {
+    var el = $('#sessionBanner');
+    if (!el) return;
+    var ev = state.lastEvent;
+    var rec = state.sessions && state.sessions[0];
+    var key = resultKey(state);
+    var dlg = $('#resultDialog');
+    var same = !el.hidden && bannerArmedKey === key; // already showing this result: keep its countdown
+    // While The gate is open the card covers the garden; closePause() draws the banner when they leave it.
+    if ((dlg && dlg.open) || gated || !ev || !ev.seen || resultShownKey === key || bannerDismissedKey === key) {
+      el.hidden = true; bannerStop();
+      return;
+    }
+    var at = ev.at || (rec && rec.endedAt) || 0;
+    if (!at || Date.now() - at > 120000) { el.hidden = true; bannerStop(); return; }
+    try { if (key && sessionStorage.getItem('flowtab-banner') === key) { el.hidden = true; bannerStop(); return; } } catch (e) {}
+    var focused = rec ? FT.fmtClock((rec.focusedMinutes || 0) * FT.MS_PER_MIN) : '00:00';
+    var totalMin = ev.minutes || (rec && rec.minutes) || 0;
+    var total = FT.fmtClock(totalMin * FT.MS_PER_MIN);
+    if (ev.type === 'completed') {
+      $('#sessionBannerEyebrow').textContent = 'Session complete';
+      var body = '+' + ev.drops + (ev.drops === 1 ? ' raindrop.' : ' raindrops.');
+      var planted = ev.unlocked || [];
+      if (planted.length) {
+        var u = planted.find(function (x) { return x.firstOfKind; }) || planted[0];
+        var sp = u && FT.speciesById(u.species);
+        if (sp && sp.name) body += ' A new ' + sp.name + ' took root.';
+      }
+      $('#sessionBannerBody').textContent = body;
+    } else if (ev.type === 'partial' || (rec && rec.status === 'partial')) {
+      $('#sessionBannerEyebrow').textContent = 'Session ended';
+      $('#sessionBannerBody').textContent = 'You were past your safe point · +' + ev.drops + (ev.drops === 1 ? ' raindrop kept.' : ' raindrops kept.');
+    } else {
+      $('#sessionBannerEyebrow').textContent = 'Session ended';
+      $('#sessionBannerBody').textContent = 'You focused ' + focused + ' of ' + total + ' · +0 this time. Your garden is safe.';
+    }
+    el.hidden = false;
+    if (!same) { bannerStop(); bannerArmedKey = key; bannerLeftMs = BANNER_MS; }
+    bannerRun(); // no-op while the page is hidden or when the countdown is already running
+  }
+  // key = the result the timer was armed for; the close button passes nothing and means the result on screen.
+  function dismissSessionBanner(key) {
+    var shown = resultKey(state);
+    if (key !== undefined && key !== shown) { bannerStop(); return; } // stale timer: that banner is already gone
+    var el = $('#sessionBanner');
+    if (el) el.hidden = true;
+    bannerDismissedKey = shown;
+    try { if (bannerDismissedKey) sessionStorage.setItem('flowtab-banner', bannerDismissedKey); } catch (e) {}
+    bannerStop();
+  }
+  if ($('#sessionBannerClose')) {
+    $('#sessionBannerClose').addEventListener('click', function () { dismissSessionBanner(); });
+  }
+
+  // paintChipUrl / copyRawUrl: keep in sync with the extension blocked.js copies. The URL line
+  // always stays at most two lines (fitTwoLines); the dashed box holds the full display href.
+  function paintChipUrl() {
+    var el = $('#gateUrl');
+    var box = $('#gateUrlFull');
+    var raw = gateRawUrl;
+    if (!el || !raw) return;
+    var path = FT.displayPath ? FT.displayPath(raw) : raw;
+    var href = FT.displayHref ? FT.displayHref(raw) : raw;
+    var tip = href === raw ? href : (href + '\n' + raw);
+    el.setAttribute('title', tip);
+    el.setAttribute('aria-expanded', urlExpanded ? 'true' : 'false');
+    if (box) {
+      if (urlExpanded) { box.hidden = false; box.textContent = href; }
+      else box.hidden = true;
+    }
+    if (FT.fitTwoLines) FT.fitTwoLines(el, path);
+    else el.textContent = path;
+  }
+  function copyRawUrl() {
+    var raw = gateRawUrl;
+    if (!raw) return;
+    var btn = $('#gateCopy');
+    var done = function (ok) {
+      if (!btn) return;
+      btn.textContent = ok ? 'Copied' : 'Copy';
+      btn.setAttribute('aria-label', ok ? 'Copied' : 'Copy link');
+      if (ok) setTimeout(function () {
+        if (btn.textContent === 'Copied') { btn.textContent = 'Copy'; btn.setAttribute('aria-label', 'Copy link'); }
+      }, 1600);
+    };
+    var fallback = function () {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = raw;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        done(!!ok);
+      } catch (e) { done(false); }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(raw).then(function () { done(true); }, fallback);
+    } else fallback();
+  }
+  if ($('#gateUrl')) {
+    $('#gateUrl').addEventListener('click', function (e) {
+      e.preventDefault();
+      urlExpanded = !urlExpanded;
+      paintChipUrl();
+    });
+  }
+  if ($('#gateCopy')) {
+    $('#gateCopy').addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      copyRawUrl();
+    });
+  }
+  window.addEventListener('resize', function () { if ($('#gate') && !$('#gate').hidden) paintChipUrl(); });
 
   // ---------- render ----------
   // FTW-002: a render error (e.g. hand-edited data) must never leave a half-drawn page without a word.
@@ -866,7 +1212,8 @@
       renderFocus();
       renderJourney();
       renderSettings();
-      showResult();
+      try { showResult(); } catch (err) { try { console.warn('QFlou result problem', err); } catch (e) { /* ignore */ } }
+      try { showSessionBanner(); } catch (err) { try { console.warn('QFlou banner problem', err); } catch (e) { /* ignore */ } }
       renderFailed = false;
     } catch (err) {
       renderFailed = true;
@@ -920,7 +1267,11 @@
     btn.disabled = true;
     var ok = run(function () { return E.start(selectedMinutes()); });
     btn.disabled = false;
-    if (ok) { $('#giveUpBtn').focus(); enterFullscreen(); }
+    if (ok) {
+      $('#giveUpBtn').focus();
+      if (state.settings.fullScreen) enterFullscreen(); // 0.3.8: optional (Settings), off by default
+      if (state.settings.sound) unlockAudio(); // a click: the browser lets this page play the end sound later
+    }
   });
 
   // ---------- 0.3.6: full-screen focus (as in the extension) ----------
@@ -983,11 +1334,64 @@
     $('#giveUpText').textContent = giveUpText();
     $('#giveUpDialog').showModal();
   });
-  $('#keepGoing').addEventListener('click', function () { $('#giveUpDialog').close(); });
+  $('#keepGoing').addEventListener('click', function () { endedFromPause = false; endedPauseSite = ''; $('#giveUpDialog').close(); });
   $('#confirmGiveUp').addEventListener('click', function () {
     $('#giveUpDialog').close();
+    var fromPause = endedFromPause;
+    var site = endedPauseSite;
+    endedFromPause = false;
+    endedPauseSite = '';
+    if (fromPause) { gated = true; pauseSite = site; }
     run(E.giveup);
+    if (fromPause) showGate('ended');
   });
+  function withdrawOpenReturn() {
+    pauseSite = '';
+    if ($('#gateChip')) $('#gateChip').hidden = true;
+    if ($('#gateCopy')) $('#gateCopy').hidden = true;
+    if ($('#gateUrlFull')) $('#gateUrlFull').hidden = true;
+    if ($('#gateHint')) $('#gateHint').hidden = true;
+    if ($('#openReturn')) { $('#openReturn').hidden = true; $('#openReturn').disabled = true; }
+    if ($('#gateMissing')) {
+      $('#gateMissing').hidden = false;
+      $('#gateMissing').textContent = 'This site is no longer on your list. You can go to your garden instead.';
+    }
+    if ($('#gateStatus')) $('#gateStatus').textContent = 'This site is no longer on your list.';
+    if ($('#openGarden')) {
+      $('#openGarden').disabled = Date.now() < keysLockedUntil;
+      if (Date.now() >= keysLockedUntil) $('#openGarden').focus();
+    }
+  }
+  function openFailedGate() {
+    if ($('#gateStatus')) $('#gateStatus').textContent = "Couldn't open the site yet. Try again.";
+    if ($('#openReturn')) $('#openReturn').disabled = false;
+  }
+  $('#openReturn').addEventListener('click', function () {
+    if (Date.now() < keysLockedUntil) return;
+    var sites, site, url;
+    try {
+      sites = ((FT.engine.load().settings) || {}).sites || [];
+    } catch (e) {
+      openFailedGate();
+      return;
+    }
+    site = pauseSite;
+    url = site ? ('https://' + site + '/') : '';
+    if (!site || !FT.returnUrl(url, sites)) { withdrawOpenReturn(); return; }
+    closePause();
+    openSite(site);
+  });
+  $('#openGarden').addEventListener('click', function () {
+    if (Date.now() < keysLockedUntil) return;
+    closePause();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (!$('#gate') || $('#gate').hidden) return;
+    if ((e.key === 'Enter' || e.key === ' ') && Date.now() < keysLockedUntil) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
 
   $$('input[name="jmode"]').forEach(function (r) {
     r.addEventListener('change', function () { if (r.checked) { journeyMode = r.value; renderJourney(); } });
@@ -1078,8 +1482,75 @@
     $('#resetDialog').close();
     journeyMode = null;
     shownDrops = null;
+    try { sessionStorage.removeItem('flowtab-banner'); } catch (e) {}
     if (run(E.deleteAll)) toast('All QFlou data deleted from this browser');
   });
+
+
+  // ---------- 0.3.8: Settings · Focus and sound ----------
+  $('#fullScreenToggle').addEventListener('change', function (e) {
+    var on = e.target.checked;
+    // Takes effect from the next Start; a session already running is not changed.
+    if (run(function () { return E.settings({ fullScreen: on }); })) toast(on ? 'Full screen on Start: on. It applies from your next session.' : 'Full screen on Start: off');
+  });
+  $('#soundToggle').addEventListener('change', function (e) {
+    var on = e.target.checked;
+    if (on) unlockAudio();
+    run(function () { return E.settings({ sound: on }); });
+  });
+  document.querySelectorAll('input[name="soundLevel"]').forEach(function (r) {
+    r.addEventListener('change', function () { if (r.checked) run(function () { return E.settings({ soundLevel: r.value }); }); });
+  });
+  $('#soundPreview').addEventListener('click', function () { playDrop(state.settings.soundLevel || 'low'); });
+
+  // ---------- 0.3.8: the water-drop sound (made here with Web Audio; no sound file) ----------
+  // One sine tone gliding from about 900 Hz down to about 420 Hz, 0.35 s, 15 ms fade in and out. The loudest level
+  // peaks at about -18 dBFS. It plays once, in this page, when a session is completed while the page is open.
+  var SOUND_PEAK = { low: 0.063, medium: 0.089, high: 0.126 }; // -24 / -21 / -18 dBFS
+  var SOUND_LATE_MS = 60000; // found more than a minute after the end (page closed, computer asleep): no sound
+  var audioCtx = null;
+  function getAudio() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!audioCtx) { try { audioCtx = new AC(); } catch (e) { audioCtx = null; } }
+    return audioCtx;
+  }
+  function unlockAudio() {
+    var ctx = getAudio();
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(function () { /* blocked: ignored */ });
+  }
+  function playDrop(level) {
+    var ctx = getAudio();
+    if (!ctx) return Promise.resolve(false);
+    var ready = ctx.state === 'running' ? Promise.resolve() : Promise.race([
+      ctx.resume().catch(function () {}), new Promise(function (r) { setTimeout(r, 800); })]);
+    return ready.then(function () {
+      if (ctx.state !== 'running') return false; // autoplay blocked: skipped without a message
+      var t = ctx.currentTime + 0.01, dur = 0.35, peak = SOUND_PEAK[level] || SOUND_PEAK.low;
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(900, t);
+      o.frequency.exponentialRampToValueAtTime(420, t + dur);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(peak, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0005, peak * 0.02), t + dur - 0.015);
+      g.gain.linearRampToValueAtTime(0, t + dur);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t); o.stop(t + dur + 0.02);
+      return true;
+    }).catch(function () { return false; });
+  }
+  var PAGE_OPENED = Date.now();
+  var soundTried = {};
+  function maybePlayDone() {
+    if (!state.settings.sound || state.sampleMode) return;
+    var ev = state.lastEvent, rec = state.sessions && state.sessions[0];
+    if (!ev || ev.type !== 'completed' || !rec || rec.status !== 'completed' || soundTried[rec.id]) return;
+    var end = rec.endedAt || 0;
+    if (end < PAGE_OPENED - 1000 || Date.now() - end > SOUND_LATE_MS) return; // page opened later, or found late
+    soundTried[rec.id] = true;
+    playDrop(state.settings.soundLevel || 'low');
+  }
 
   // ---------- boot ----------
   setHTML($('#island'), FT.islandSVG());
